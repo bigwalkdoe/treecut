@@ -93,3 +93,13 @@ Then point your local model (Ollama) at the MCP servers. No tokens burned on ful
 ```bash
 cargo install logcut && cargo install treecut
 ```
+
+---
+
+## Numbers (fill from cut-bench spike)
+
+Do not publish this section until the cut-bench spike has measured numbers. Every cell must come from a run, not an estimate.
+
+| Task | Input tokens (without / with tools) | Tool-call round trips (without / with tools) |
+| --- | --- | --- |
+| TBD | TBD | TBD |

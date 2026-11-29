@@ -56,6 +56,8 @@ AI coding agents lose accuracy and burn tokens when forced to `grep` blindly or 
 cargo install treecut
 ```
 
+For a one-command install of both treecut and logcut with shared agent setup, see [agentcut](https://github.com/bigwalkdoe/agentcut).
+
 ### Shell installer (macOS/Linux)
 
 ```bash
