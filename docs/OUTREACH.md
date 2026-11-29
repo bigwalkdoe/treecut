@@ -55,6 +55,10 @@ https://crates.io/crates/treecut
 
 - **Targets:** X, r/rust, r/LocalLLaMA, YouTube Shorts/Reels
 
+## logcut (sibling tool)
+
+logcut is the runtime half of the same local-first story: stacktrace, log, test, and compiler-error slicing with exact `path:line` context. Its listing copy, directory targets, and reply drafts live in [logcut/docs/OUTREACH.md](https://github.com/bigwalkdoe/logcut/blob/main/docs/OUTREACH.md). Both binaries plus shared agent setup install through [agentcut](https://github.com/bigwalkdoe/agentcut).
+
 ## Release/ops checklist
 
 - [x] v0.4.3 GitHub Release + cargo-dist artifacts green
