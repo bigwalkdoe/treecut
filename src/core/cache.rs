@@ -58,9 +58,17 @@ impl Cache {
 
     pub fn get(&self, rel: &str, mtime_ns: i64, byte_len: i64) -> Option<(String, String, String)> {
         let mut stmt = self.conn.prepare("SELECT mtime_ns, byte_len, skeleton_text, symbols_json, imports_json FROM file_index WHERE rel_path=?1").ok()?;
-        let row = stmt.query_row(params![rel], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?))
-        }).ok()?;
+        let row = stmt
+            .query_row(params![rel], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                ))
+            })
+            .ok()?;
         if row.0 == mtime_ns && row.1 == byte_len {
             Some((row.2, row.3, row.4))
         } else {
@@ -81,11 +89,15 @@ impl Cache {
 
     pub fn prune(&self, existing: &[String]) -> Result<()> {
         let mut stmt = self.conn.prepare("SELECT rel_path FROM file_index")?;
-        let rows: Vec<String> = stmt.query_map([], |r| r.get(0))?.filter_map(|r| r.ok()).collect();
+        let rows: Vec<String> = stmt
+            .query_map([], |r| r.get(0))?
+            .filter_map(|r| r.ok())
+            .collect();
         let existing_set: std::collections::HashSet<_> = existing.iter().collect();
         for r in rows {
             if !existing_set.contains(&r) {
-                self.conn.execute("DELETE FROM file_index WHERE rel_path=?1", params![r])?;
+                self.conn
+                    .execute("DELETE FROM file_index WHERE rel_path=?1", params![r])?;
             }
         }
         Ok(())
@@ -93,7 +105,8 @@ impl Cache {
 }
 
 pub fn mtime_ns(path: &Path) -> i64 {
-    std::fs::metadata(path).ok()
+    std::fs::metadata(path)
+        .ok()
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_nanos() as i64)

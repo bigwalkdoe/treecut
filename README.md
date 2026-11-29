@@ -339,6 +339,10 @@ cargo clippy --all-targets --all-features
 cargo fmt --check
 ```
 
+## Privacy
+
+`treecut` is local-first and does not collect telemetry. See [PRIVACY.md](PRIVACY.md) for details.
+
 ## License
 
 Dual-licensed under either of:

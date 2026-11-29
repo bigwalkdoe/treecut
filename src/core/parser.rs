@@ -1,4 +1,4 @@
-use crate::core::models::{SymbolInfo, ImportAlias, ParsedFile};
+use crate::core::models::{ImportAlias, ParsedFile, SymbolInfo};
 use std::path::Path;
 use tree_sitter::{Language, Node, Parser};
 
@@ -29,22 +29,77 @@ pub fn lang_for(language: &str) -> Option<Language> {
 
 fn symbol_node_kinds(language: &str) -> &'static [&'static str] {
     match language {
-        "rust" => &["function_item", "struct_item", "enum_item", "trait_item", "impl_item", "type_item"],
+        "rust" => &[
+            "function_item",
+            "struct_item",
+            "enum_item",
+            "trait_item",
+            "impl_item",
+            "type_item",
+        ],
         "python" => &["function_definition", "class_definition"],
-        "typescript" | "tsx" => &["function_declaration", "class_declaration", "method_definition", "interface_declaration", "type_alias_declaration"],
-        "go" => &["function_declaration", "method_declaration", "type_declaration"],
-        "java" => &["class_declaration", "interface_declaration", "enum_declaration", "method_declaration", "constructor_declaration"],
-        "c" | "cpp" => &["function_definition", "struct_specifier", "class_specifier", "enum_specifier"],
+        "typescript" | "tsx" => &[
+            "function_declaration",
+            "class_declaration",
+            "method_definition",
+            "interface_declaration",
+            "type_alias_declaration",
+        ],
+        "go" => &[
+            "function_declaration",
+            "method_declaration",
+            "type_declaration",
+        ],
+        "java" => &[
+            "class_declaration",
+            "interface_declaration",
+            "enum_declaration",
+            "method_declaration",
+            "constructor_declaration",
+        ],
+        "c" | "cpp" => &[
+            "function_definition",
+            "struct_specifier",
+            "class_specifier",
+            "enum_specifier",
+        ],
         #[cfg(feature = "extra-langs")]
-        "javascript" => &["function_declaration", "class_declaration", "method_definition", "lexical_declaration"],
+        "javascript" => &[
+            "function_declaration",
+            "class_declaration",
+            "method_definition",
+            "lexical_declaration",
+        ],
         #[cfg(feature = "extra-langs")]
-        "csharp" => &["class_declaration", "struct_declaration", "interface_declaration", "enum_declaration", "record_declaration", "method_declaration", "constructor_declaration"],
+        "csharp" => &[
+            "class_declaration",
+            "struct_declaration",
+            "interface_declaration",
+            "enum_declaration",
+            "record_declaration",
+            "method_declaration",
+            "constructor_declaration",
+        ],
         #[cfg(feature = "extra-langs")]
         "ruby" => &["class", "module", "method", "singleton_method"],
         #[cfg(feature = "extra-langs")]
-        "php" => &["class_declaration", "interface_declaration", "trait_declaration", "enum_declaration", "function_definition", "method_declaration"],
+        "php" => &[
+            "class_declaration",
+            "interface_declaration",
+            "trait_declaration",
+            "enum_declaration",
+            "function_definition",
+            "method_declaration",
+        ],
         #[cfg(feature = "extra-langs")]
-        "swift" => &["class_declaration", "struct_declaration", "protocol_declaration", "enum_declaration", "function_declaration", "init_declaration"],
+        "swift" => &[
+            "class_declaration",
+            "struct_declaration",
+            "protocol_declaration",
+            "enum_declaration",
+            "function_declaration",
+            "init_declaration",
+        ],
         #[cfg(feature = "extra-langs")]
         "bash" => &["function_definition"],
         _ => &[],
@@ -71,33 +126,58 @@ pub fn parse_file(path: &Path, source: &str) -> Vec<SymbolInfo> {
 }
 
 pub fn parse_file_with_imports(path: &Path, source: &str) -> ParsedFile {
-    let language = match crate::core::walker::language_for(path) { Some(l) => l, None => return ParsedFile::default() };
-    let ts_lang = match lang_for(language) { Some(l) => l, None => return ParsedFile::default() };
+    let language = match crate::core::walker::language_for(path) {
+        Some(l) => l,
+        None => return ParsedFile::default(),
+    };
+    let ts_lang = match lang_for(language) {
+        Some(l) => l,
+        None => return ParsedFile::default(),
+    };
     let mut parser = Parser::new();
-    if parser.set_language(&ts_lang).is_err() { return ParsedFile::default(); }
-    let tree = match parser.parse(source, None) { Some(t) => t, None => return ParsedFile::default() };
+    if parser.set_language(&ts_lang).is_err() {
+        return ParsedFile::default();
+    }
+    let tree = match parser.parse(source, None) {
+        Some(t) => t,
+        None => return ParsedFile::default(),
+    };
     let sym_kinds = symbol_node_kinds(language);
     let imp_kinds = import_node_kinds(language);
     let mut symbols = Vec::new();
     let mut imports = Vec::new();
     collect_symbols(&tree.root_node(), source, path, sym_kinds, &mut symbols);
-    collect_imports(&tree.root_node(), source, path, language, imp_kinds, &mut imports);
+    collect_imports(
+        &tree.root_node(),
+        source,
+        path,
+        language,
+        imp_kinds,
+        &mut imports,
+    );
     ParsedFile { symbols, imports }
 }
 
-fn collect_symbols(node: &Node, source: &str, path: &Path, kinds: &[&str], out: &mut Vec<SymbolInfo>) {
+fn collect_symbols(
+    node: &Node,
+    source: &str,
+    path: &Path,
+    kinds: &[&str],
+    out: &mut Vec<SymbolInfo>,
+) {
     if kinds.iter().any(|k| *k == node.kind()) {
-        let name = node.child_by_field_name("name")
+        let name = node
+            .child_by_field_name("name")
             .or_else(|| node.child_by_field_name("type"))
             .map(|n| source[n.byte_range()].to_string())
             .unwrap_or_else(|| node.kind().to_string());
-        
+
         // Find enclosing symbol (parent function/class)
         let enclosing_symbol = find_enclosing_symbol(node, source, kinds);
-        
+
         // Extract callees from call expressions within this symbol
         let callees = extract_callees(node, source);
-        
+
         out.push(SymbolInfo {
             name,
             kind: node.kind().to_string(),
@@ -119,7 +199,9 @@ fn find_enclosing_symbol(node: &Node, source: &str, kinds: &[&str]) -> Option<St
     let mut parent = node.parent();
     while let Some(p) = parent {
         if kinds.iter().any(|k| *k == p.kind())
-            && let Some(name_node) = p.child_by_field_name("name").or_else(|| p.child_by_field_name("type"))
+            && let Some(name_node) = p
+                .child_by_field_name("name")
+                .or_else(|| p.child_by_field_name("type"))
         {
             return Some(source[name_node.byte_range()].to_string());
         }
@@ -133,8 +215,12 @@ fn extract_callees(node: &Node, source: &str) -> Vec<String> {
     let mut callees = Vec::new();
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        if (child.kind() == "call_expression" || child.kind() == "function_call" || child.kind() == "call")
-            && let Some(func_node) = child.child_by_field_name("function").or_else(|| child.child_by_field_name("name"))
+        if (child.kind() == "call_expression"
+            || child.kind() == "function_call"
+            || child.kind() == "call")
+            && let Some(func_node) = child
+                .child_by_field_name("function")
+                .or_else(|| child.child_by_field_name("name"))
         {
             let callee = source[func_node.byte_range()].to_string();
             if !callees.contains(&callee) {
@@ -147,7 +233,14 @@ fn extract_callees(node: &Node, source: &str) -> Vec<String> {
     callees
 }
 
-fn collect_imports(node: &Node, source: &str, path: &Path, language: &str, kinds: &[&str], out: &mut Vec<ImportAlias>) {
+fn collect_imports(
+    node: &Node,
+    source: &str,
+    path: &Path,
+    language: &str,
+    kinds: &[&str],
+    out: &mut Vec<ImportAlias>,
+) {
     if kinds.iter().any(|k| *k == node.kind()) {
         extract_imports(node, source, path, language, out);
     }
@@ -157,7 +250,13 @@ fn collect_imports(node: &Node, source: &str, path: &Path, language: &str, kinds
     }
 }
 
-fn extract_imports(node: &Node, source: &str, _path: &Path, language: &str, out: &mut Vec<ImportAlias>) {
+fn extract_imports(
+    node: &Node,
+    source: &str,
+    _path: &Path,
+    language: &str,
+    out: &mut Vec<ImportAlias>,
+) {
     match language {
         "rust" => extract_rust_imports(node, source, out),
         "python" => extract_python_imports(node, source, out),
@@ -181,7 +280,11 @@ fn extract_rust_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>) {
             if let (Some(p), Some(a)) = (path_node, alias_node) {
                 let path_text = source[p.byte_range()].to_string();
                 let alias_text = source[a.byte_range()].to_string();
-                let original = path_text.split("::").last().unwrap_or(&path_text).to_string();
+                let original = path_text
+                    .split("::")
+                    .last()
+                    .unwrap_or(&path_text)
+                    .to_string();
                 out.push(ImportAlias {
                     original,
                     alias: alias_text,
@@ -208,7 +311,11 @@ fn extract_python_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>)
             if let (Some(n), Some(a)) = (name_node, alias_node) {
                 let name_text = source[n.byte_range()].to_string();
                 let alias_text = source[a.byte_range()].to_string();
-                let original = name_text.split('.').next_back().unwrap_or(&name_text).to_string();
+                let original = name_text
+                    .split('.')
+                    .next_back()
+                    .unwrap_or(&name_text)
+                    .to_string();
                 // Try to get module from parent
                 let source_module = if node.kind() == "import_from_statement" {
                     node.child_by_field_name("module_name")
@@ -232,7 +339,11 @@ fn extract_python_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>)
                     if let (Some(n), Some(a)) = (name_node, alias_node) {
                         let name_text = source[n.byte_range()].to_string();
                         let alias_text = source[a.byte_range()].to_string();
-                        let original = name_text.split('.').next_back().unwrap_or(&name_text).to_string();
+                        let original = name_text
+                            .split('.')
+                            .next_back()
+                            .unwrap_or(&name_text)
+                            .to_string();
                         out.push(ImportAlias {
                             original,
                             alias: alias_text,
@@ -249,7 +360,12 @@ fn extract_ts_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>) {
     // import { verify_token as checkTok } from './auth'
     // import verify_token from './auth' (default import)
     // Recursively search for import_specifier nodes
-    fn visit_import_specifier(node: &Node, source: &str, source_module: Option<String>, out: &mut Vec<ImportAlias>) {
+    fn visit_import_specifier(
+        node: &Node,
+        source: &str,
+        source_module: Option<String>,
+        out: &mut Vec<ImportAlias>,
+    ) {
         if node.kind() == "import_specifier" {
             let mut spec_cursor = node.walk();
             let children: Vec<Node> = node.children(&mut spec_cursor).collect();
@@ -275,9 +391,13 @@ fn extract_ts_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>) {
             visit_import_specifier(&child, source, source_module.clone(), out);
         }
     }
-    
-    let source_module = node.child_by_field_name("source")
-        .map(|s| source[s.byte_range()].to_string().trim_matches(&['\"', '\''][..]).to_string());
+
+    let source_module = node.child_by_field_name("source").map(|s| {
+        source[s.byte_range()]
+            .to_string()
+            .trim_matches(&['\"', '\''][..])
+            .to_string()
+    });
     visit_import_specifier(node, source, source_module, out);
 }
 
@@ -294,11 +414,18 @@ fn extract_go_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>) {
                 // First might be alias, last is path
                 let path_node = children.last().unwrap();
                 let alias_node = &children[0];
-                let path_text = source[path_node.byte_range()].to_string().trim_matches('"').to_string();
+                let path_text = source[path_node.byte_range()]
+                    .to_string()
+                    .trim_matches('"')
+                    .to_string();
                 let alias_text = source[alias_node.byte_range()].to_string();
                 if alias_text != path_text && !path_text.contains(&alias_text) {
                     // This is an aliased import
-                    let original = path_text.split('/').next_back().unwrap_or(&path_text).to_string();
+                    let original = path_text
+                        .split('/')
+                        .next_back()
+                        .unwrap_or(&path_text)
+                        .to_string();
                     out.push(ImportAlias {
                         original,
                         alias: alias_text,
@@ -321,7 +448,11 @@ fn extract_csharp_imports(node: &Node, source: &str, out: &mut Vec<ImportAlias>)
             let alias_text = source[a.byte_range()].to_string();
             let target_text = source[t.byte_range()].to_string();
             // Get last segment as original
-            let original = target_text.split('.').next_back().unwrap_or(&target_text).to_string();
+            let original = target_text
+                .split('.')
+                .next_back()
+                .unwrap_or(&target_text)
+                .to_string();
             out.push(ImportAlias {
                 original,
                 alias: alias_text,
@@ -338,7 +469,11 @@ pub fn skeleton_text(path: &Path, source: &str, symbols: &[SymbolInfo]) -> Strin
         // extract first line signature
         let lines: Vec<&str> = source.lines().collect();
         if sym.start_line <= lines.len() {
-            s.push_str(&format!("{}: {}\n", sym.start_line, lines[sym.start_line-1].trim()));
+            s.push_str(&format!(
+                "{}: {}\n",
+                sym.start_line,
+                lines[sym.start_line - 1].trim()
+            ));
         }
     }
     s

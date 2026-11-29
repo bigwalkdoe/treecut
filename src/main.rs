@@ -62,7 +62,9 @@ enum Commands {
         #[arg(long)]
         include: Vec<String>,
     },
-    Ask { prompt: String },
+    Ask {
+        prompt: String,
+    },
     Init {
         #[arg(long)]
         opencode: bool,
@@ -96,30 +98,86 @@ impl From<TraversalDirection> for core::TraversalDirection {
 
 #[tokio::main]
 async fn main() {
-    let _ = fmt().with_writer(std::io::stderr).with_ansi(false).try_init();
+    let _ = fmt()
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .try_init();
     let cli = Cli::parse();
     match cli.command {
         Commands::Mcp => treecut::mcp::run().await,
-        Commands::Map { path, depth, max_chars, stats, scope, include } => {
-            let args = core::RepoSkeletonArgs { root: path, max_depth: depth, max_chars, stats: Some(stats), no_cache: Some(false), scope, include: if include.is_empty() { None } else { Some(include) } };
+        Commands::Map {
+            path,
+            depth,
+            max_chars,
+            stats,
+            scope,
+            include,
+        } => {
+            let args = core::RepoSkeletonArgs {
+                root: path,
+                max_depth: depth,
+                max_chars,
+                stats: Some(stats),
+                no_cache: Some(false),
+                scope,
+                include: if include.is_empty() {
+                    None
+                } else {
+                    Some(include)
+                },
+            };
             let r = core::repo_skeleton(&args).unwrap();
             println!("{}", r.text);
             if stats && r.stats.is_some() {
                 print_stats(r.stats.as_ref().unwrap());
             }
         }
-        Commands::Slice { symbols, path, max_chars, context_lines, stats, depth, direction, scope, include } => {
+        Commands::Slice {
+            symbols,
+            path,
+            max_chars,
+            context_lines,
+            stats,
+            depth,
+            direction,
+            scope,
+            include,
+        } => {
             let direction = direction.map(Into::into);
-            let include = if include.is_empty() { None } else { Some(include) };
+            let include = if include.is_empty() {
+                None
+            } else {
+                Some(include)
+            };
             if symbols.len() == 1 {
-                let args = core::SliceSymbolArgs { root: path, symbol: symbols[0].clone(), max_chars, context_lines, stats: Some(stats), depth, direction, scope, include };
+                let args = core::SliceSymbolArgs {
+                    root: path,
+                    symbol: symbols[0].clone(),
+                    max_chars,
+                    context_lines,
+                    stats: Some(stats),
+                    depth,
+                    direction,
+                    scope,
+                    include,
+                };
                 let r = core::slice_symbol(&args).unwrap();
                 println!("{}", r.text);
                 if stats && r.stats.is_some() {
                     print_stats(r.stats.as_ref().unwrap());
                 }
             } else {
-                let args = core::SliceSymbolsArgs { root: path, symbols, max_chars, context_lines, stats: Some(stats), depth, direction, scope, include };
+                let args = core::SliceSymbolsArgs {
+                    root: path,
+                    symbols,
+                    max_chars,
+                    context_lines,
+                    stats: Some(stats),
+                    depth,
+                    direction,
+                    scope,
+                    include,
+                };
                 let r = core::slice_symbols(&args).unwrap();
                 println!("{}", r.text);
                 if stats && r.stats.is_some() {
@@ -127,10 +185,33 @@ async fn main() {
                 }
             }
         }
-        Commands::DiffSlice { path, max_chars, base, stats, depth, direction, scope, include } => {
+        Commands::DiffSlice {
+            path,
+            max_chars,
+            base,
+            stats,
+            depth,
+            direction,
+            scope,
+            include,
+        } => {
             let direction = direction.map(Into::into);
-            let include = if include.is_empty() { None } else { Some(include) };
-            let args = core::SliceChangedArgs { root: path, max_chars, base_ref: base, stats: Some(stats), include_callers: Some(true), depth, direction, scope, include };
+            let include = if include.is_empty() {
+                None
+            } else {
+                Some(include)
+            };
+            let args = core::SliceChangedArgs {
+                root: path,
+                max_chars,
+                base_ref: base,
+                stats: Some(stats),
+                include_callers: Some(true),
+                depth,
+                direction,
+                scope,
+                include,
+            };
             let r = core::slice_changed_symbols(&args).unwrap();
             println!("{}", r.text);
             if stats && r.stats.is_some() {
@@ -140,14 +221,25 @@ async fn main() {
         Commands::Ask { prompt } => {
             #[cfg(feature = "cli")]
             {
-                let model = std::env::var("TREECT_MODEL").unwrap_or_else(|_| "llama3.2".to_string());
-                let base_url = std::env::var("TREECT_BASE_URL").unwrap_or_else(|_| "http://localhost:11434/v1".to_string());
+                let model =
+                    std::env::var("TREECT_MODEL").unwrap_or_else(|_| "llama3.2".to_string());
+                let base_url = std::env::var("TREECT_BASE_URL")
+                    .unwrap_or_else(|_| "http://localhost:11434/v1".to_string());
                 treecut::agent::run_ask(&prompt, ".", &model, &base_url).await;
             }
             #[cfg(not(feature = "cli"))]
-            { let _ = prompt; eprintln!("ask requires cli feature"); }
+            {
+                let _ = prompt;
+                eprintln!("ask requires cli feature");
+            }
         }
-        Commands::Init { opencode, claude, cursor, all, path } => {
+        Commands::Init {
+            opencode,
+            claude,
+            cursor,
+            all,
+            path,
+        } => {
             let root = std::path::PathBuf::from(path.unwrap_or_else(|| ".".to_string()));
             let targets = resolve_init_targets(opencode, claude, cursor, all);
             if targets.is_empty() {
@@ -160,7 +252,14 @@ async fn main() {
                     std::process::exit(1);
                 }
             }
-            println!("Initialized treecut integration for: {}", targets.iter().map(|t| t.as_str()).collect::<Vec<_>>().join(", "));
+            println!(
+                "Initialized treecut integration for: {}",
+                targets
+                    .iter()
+                    .map(|t| t.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
         }
     }
 }
@@ -197,9 +296,15 @@ fn resolve_init_targets(opencode: bool, claude: bool, cursor: bool, all: bool) -
         return vec![InitTarget::OpenCode, InitTarget::Claude, InitTarget::Cursor];
     }
     let mut out = Vec::new();
-    if opencode { out.push(InitTarget::OpenCode); }
-    if claude { out.push(InitTarget::Claude); }
-    if cursor { out.push(InitTarget::Cursor); }
+    if opencode {
+        out.push(InitTarget::OpenCode);
+    }
+    if claude {
+        out.push(InitTarget::Claude);
+    }
+    if cursor {
+        out.push(InitTarget::Cursor);
+    }
     out
 }
 
@@ -218,13 +323,21 @@ fn init_opencode(root: &std::path::Path) -> anyhow::Result<()> {
 
     let cfg_path = root.join("opencode.json");
     let mut cfg = read_json_or_default(&cfg_path)?;
-    let mcp = cfg.as_object_mut().unwrap().entry("mcp").or_insert_with(|| serde_json::json!({}));
-    let mcp_obj = mcp.as_object_mut().ok_or_else(|| anyhow::anyhow!("opencode.json: mcp must be an object"))?;
-    mcp_obj.entry("treecut").or_insert_with(|| serde_json::json!({
-        "type": "local",
-        "command": ["treecut", "mcp"],
-        "enabled": true
-    }));
+    let mcp = cfg
+        .as_object_mut()
+        .unwrap()
+        .entry("mcp")
+        .or_insert_with(|| serde_json::json!({}));
+    let mcp_obj = mcp
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!("opencode.json: mcp must be an object"))?;
+    mcp_obj.entry("treecut").or_insert_with(|| {
+        serde_json::json!({
+            "type": "local",
+            "command": ["treecut", "mcp"],
+            "enabled": true
+        })
+    });
     write_json_pretty(&cfg_path, &cfg)?;
     Ok(())
 }
@@ -236,12 +349,20 @@ fn init_claude(root: &std::path::Path) -> anyhow::Result<()> {
 
     let cfg_path = root.join(".mcp.json");
     let mut cfg = read_json_or_default(&cfg_path)?;
-    let servers = cfg.as_object_mut().unwrap().entry("mcpServers").or_insert_with(|| serde_json::json!({}));
-    let servers_obj = servers.as_object_mut().ok_or_else(|| anyhow::anyhow!(".mcp.json: mcpServers must be an object"))?;
-    servers_obj.entry("treecut").or_insert_with(|| serde_json::json!({
-        "command": "treecut",
-        "args": ["mcp"]
-    }));
+    let servers = cfg
+        .as_object_mut()
+        .unwrap()
+        .entry("mcpServers")
+        .or_insert_with(|| serde_json::json!({}));
+    let servers_obj = servers
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!(".mcp.json: mcpServers must be an object"))?;
+    servers_obj.entry("treecut").or_insert_with(|| {
+        serde_json::json!({
+            "command": "treecut",
+            "args": ["mcp"]
+        })
+    });
     write_json_pretty(&cfg_path, &cfg)?;
     Ok(())
 }
@@ -252,14 +373,24 @@ fn init_cursor(root: &std::path::Path) -> anyhow::Result<()> {
     std::fs::write(cmd_dir.join("slice.md"), SLICE_MD_CURSOR)?;
 
     let cfg_path = root.join(".cursor/mcp.json");
-    if let Some(parent) = cfg_path.parent() { std::fs::create_dir_all(parent)?; }
+    if let Some(parent) = cfg_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
     let mut cfg = read_json_or_default(&cfg_path)?;
-    let servers = cfg.as_object_mut().unwrap().entry("mcpServers").or_insert_with(|| serde_json::json!({}));
-    let servers_obj = servers.as_object_mut().ok_or_else(|| anyhow::anyhow!(".cursor/mcp.json: mcpServers must be an object"))?;
-    servers_obj.entry("treecut").or_insert_with(|| serde_json::json!({
-        "command": "treecut",
-        "args": ["mcp"]
-    }));
+    let servers = cfg
+        .as_object_mut()
+        .unwrap()
+        .entry("mcpServers")
+        .or_insert_with(|| serde_json::json!({}));
+    let servers_obj = servers
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!(".cursor/mcp.json: mcpServers must be an object"))?;
+    servers_obj.entry("treecut").or_insert_with(|| {
+        serde_json::json!({
+            "command": "treecut",
+            "args": ["mcp"]
+        })
+    });
     write_json_pretty(&cfg_path, &cfg)?;
     Ok(())
 }

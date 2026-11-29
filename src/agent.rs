@@ -1,7 +1,7 @@
+use crate::core;
 #[cfg(feature = "cli")]
 use reqwest::Client;
 use serde_json::{Value, json};
-use crate::core;
 
 pub async fn run_ask(prompt: &str, path: &str, model: &str, base_url: &str) {
     let client = Client::new();
@@ -85,7 +85,12 @@ fn execute_tool(name: &str, args: &Value, default_root: &str) -> String {
             let symbols = args
                 .get("symbols")
                 .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str())
+                        .map(|s| s.to_string())
+                        .collect()
+                })
                 .unwrap_or_default();
             let a = core::SliceSymbolsArgs {
                 root: Some(root),

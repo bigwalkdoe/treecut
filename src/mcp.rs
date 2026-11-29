@@ -1,6 +1,6 @@
-use serde_json::{json, Value};
-use std::io::{BufRead, Write};
 use crate::core;
+use serde_json::{Value, json};
+use std::io::{BufRead, Write};
 
 pub async fn run() {
     let stdin = std::io::stdin();
@@ -26,88 +26,226 @@ pub async fn run() {
             json!({"jsonrpc":"2.0","id":id,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"treecut","version":env!("CARGO_PKG_VERSION")}}})
         } else if method == "tools/list" {
             json!({"jsonrpc":"2.0","id":id,"result":{"tools":[
-                {"name":"repo_skeleton","description":"Generate a compressed repository skeleton with function bodies stripped out.","inputSchema":{"type":"object","properties":{"root":{"type":"string","description":"Repository root (defaults to cwd)"},"max_depth":{"type":"integer","description":"Max directory depth"},"max_chars":{"type":"integer","description":"Max output characters"},"no_cache":{"type":"boolean","description":"Disable SQLite mtime cache"},"stats":{"type":"boolean","description":"Include token-savings stats"},"scope":{"type":"string","description":"Sub-directory scope relative to root"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude"}}}},
-                {"name":"slice_symbol","description":"Extract a symbol definition and cross-file call sites/call graph context.","inputSchema":{"type":"object","required":["symbol"],"properties":{"symbol":{"type":"string","description":"Symbol name to slice"},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer","description":"Traversal depth 1-4"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}}},
-                {"name":"slice_symbols","description":"Slice multiple symbols in one call with deduplicated overlapping context.","inputSchema":{"type":"object","required":["symbols"],"properties":{"symbols":{"type":"array","items":{"type":"string"}},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}}},
-                {"name":"slice_changed_symbols","description":"Slice symbols changed in git diff and optionally include callers.","inputSchema":{"type":"object","properties":{"root":{"type":"string"},"base_ref":{"type":"string","description":"Git base ref to diff against"},"include_callers":{"type":"boolean"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}}},
-                {"name":"read_node","description":"Read a precise line range from a file.","inputSchema":{"type":"object","required":["path","start_line","end_line"],"properties":{"path":{"type":"string"},"start_line":{"type":"integer"},"end_line":{"type":"integer"}}}}
+                {"name":"repo_skeleton","description":"Generate a compressed repository skeleton with function bodies stripped out.","inputSchema":{"type":"object","properties":{"root":{"type":"string","description":"Repository root (defaults to cwd)"},"max_depth":{"type":"integer","description":"Max directory depth"},"max_chars":{"type":"integer","description":"Max output characters"},"no_cache":{"type":"boolean","description":"Disable SQLite mtime cache"},"stats":{"type":"boolean","description":"Include token-savings stats"},"scope":{"type":"string","description":"Sub-directory scope relative to root"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+                {"name":"slice_symbol","description":"Extract a symbol definition and cross-file call sites/call graph context.","inputSchema":{"type":"object","required":["symbol"],"properties":{"symbol":{"type":"string","description":"Symbol name to slice"},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer","description":"Traversal depth 1-4"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+                {"name":"slice_symbols","description":"Slice multiple symbols in one call with deduplicated overlapping context.","inputSchema":{"type":"object","required":["symbols"],"properties":{"symbols":{"type":"array","items":{"type":"string"}},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+                {"name":"slice_changed_symbols","description":"Slice symbols changed in git diff and optionally include callers.","inputSchema":{"type":"object","properties":{"root":{"type":"string"},"base_ref":{"type":"string","description":"Git base ref to diff against"},"include_callers":{"type":"boolean"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+                {"name":"read_node","description":"Read a precise line range from a file.","inputSchema":{"type":"object","required":["path","start_line","end_line"],"properties":{"path":{"type":"string"},"start_line":{"type":"integer"},"end_line":{"type":"integer"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}}
             ]}})
         } else if method == "tools/call" {
-            let tool_name = req.get("params").and_then(|p| p.get("name")).and_then(|n| n.as_str()).unwrap_or("");
-            let args = req.get("params").and_then(|p| p.get("arguments")).cloned().unwrap_or(json!({}));
-            let result = match tool_name {
-                "repo_skeleton" => {
-                    let a = core::RepoSkeletonArgs {
-                        root: args.get("root").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        max_depth: args.get("max_depth").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        max_chars: args.get("max_chars").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        no_cache: args.get("no_cache").and_then(|v| v.as_bool()),
-                        stats: args.get("stats").and_then(|v| v.as_bool()),
-                        scope: args.get("scope").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        include: args.get("include").and_then(|v| v.as_array()).map(|arr| arr.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect()),
-                    };
-                    core::repo_skeleton(&a).map(|r| r.text).unwrap_or_default()
-                }
-                "slice_symbol" => {
-                    let sym = args.get("symbol").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    let a = core::SliceSymbolArgs {
-                        root: args.get("root").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        symbol: sym,
-                        context_lines: args.get("context_lines").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        max_chars: args.get("max_chars").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        stats: args.get("stats").and_then(|v| v.as_bool()),
-                        depth: args.get("depth").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        direction: args.get("direction").and_then(|v| v.as_str()).and_then(|s| match s.to_lowercase().as_str() { "callers" => Some(core::models::TraversalDirection::Callers), "callees" => Some(core::models::TraversalDirection::Callees), "both" => Some(core::models::TraversalDirection::Both), _ => None }),
-                        scope: args.get("scope").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        include: args.get("include").and_then(|v| v.as_array()).map(|arr| arr.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect()),
-                    };
-                    core::slice_symbol(&a).map(|r| r.text).unwrap_or_default()
-                }
-                "slice_symbols" => {
-                    let symbols = args.get("symbols").and_then(|v| v.as_array())
-                        .map(|arr| arr.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect())
-                        .unwrap_or_default();
-                    let a = core::SliceSymbolsArgs {
-                        root: args.get("root").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        symbols,
-                        context_lines: args.get("context_lines").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        max_chars: args.get("max_chars").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        stats: args.get("stats").and_then(|v| v.as_bool()),
-                        depth: args.get("depth").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        direction: args.get("direction").and_then(|v| v.as_str()).and_then(|s| match s.to_lowercase().as_str() { "callers" => Some(core::models::TraversalDirection::Callers), "callees" => Some(core::models::TraversalDirection::Callees), "both" => Some(core::models::TraversalDirection::Both), _ => None }),
-                        scope: args.get("scope").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        include: args.get("include").and_then(|v| v.as_array()).map(|arr| arr.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect()),
-                    };
-                    core::slice_symbols(&a).map(|r| r.text).unwrap_or_default()
-                }
-                "slice_changed_symbols" => {
-                    let a = core::SliceChangedArgs {
-                        root: args.get("root").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        base_ref: args.get("base_ref").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        include_callers: args.get("include_callers").and_then(|v| v.as_bool()),
-                        max_chars: args.get("max_chars").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        stats: args.get("stats").and_then(|v| v.as_bool()),
-                        depth: args.get("depth").and_then(|v| v.as_u64()).map(|n| n as usize),
-                        direction: args.get("direction").and_then(|v| v.as_str()).and_then(|s| match s.to_lowercase().as_str() { "callers" => Some(core::models::TraversalDirection::Callers), "callees" => Some(core::models::TraversalDirection::Callees), "both" => Some(core::models::TraversalDirection::Both), _ => None }),
-                        scope: args.get("scope").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                        include: args.get("include").and_then(|v| v.as_array()).map(|arr| arr.iter().filter_map(|v| v.as_str()).map(|s| s.to_string()).collect()),
-                    };
-                    core::slice_changed_symbols(&a).map(|r| r.text).unwrap_or_default()
-                }
-                "read_node" => {
-                    let p = args.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    let s = args.get("start_line").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
-                    let e = args.get("end_line").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
-                    let a = core::ReadNodeArgs {
-                        path: p,
-                        start_line: s,
-                        end_line: e,
-                    };
-                    core::read_node(&a).map(|r| r.text).unwrap_or_default()
-                }
-                _ => String::new(),
-            };
-            json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":result}]}})
+            let tool_name = req
+                .get("params")
+                .and_then(|p| p.get("name"))
+                .and_then(|n| n.as_str())
+                .unwrap_or("");
+            let args = req
+                .get("params")
+                .and_then(|p| p.get("arguments"))
+                .cloned()
+                .unwrap_or(json!({}));
+            let (text, is_error) =
+                match tool_name {
+                    "repo_skeleton" => {
+                        let a = core::RepoSkeletonArgs {
+                            root: args
+                                .get("root")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            max_depth: args
+                                .get("max_depth")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            max_chars: args
+                                .get("max_chars")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            no_cache: args.get("no_cache").and_then(|v| v.as_bool()),
+                            stats: args.get("stats").and_then(|v| v.as_bool()),
+                            scope: args
+                                .get("scope")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            }),
+                        };
+                        match core::repo_skeleton(&a) {
+                            Ok(r) => (r.text, false),
+                            Err(e) => (e.to_string(), true),
+                        }
+                    }
+                    "slice_symbol" => {
+                        let sym = args
+                            .get("symbol")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let a = core::SliceSymbolArgs {
+                            root: args
+                                .get("root")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            symbol: sym,
+                            context_lines: args
+                                .get("context_lines")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            max_chars: args
+                                .get("max_chars")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            stats: args.get("stats").and_then(|v| v.as_bool()),
+                            depth: args
+                                .get("depth")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            direction: args.get("direction").and_then(|v| v.as_str()).and_then(
+                                |s| match s.to_lowercase().as_str() {
+                                    "callers" => Some(core::models::TraversalDirection::Callers),
+                                    "callees" => Some(core::models::TraversalDirection::Callees),
+                                    "both" => Some(core::models::TraversalDirection::Both),
+                                    _ => None,
+                                },
+                            ),
+                            scope: args
+                                .get("scope")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            }),
+                        };
+                        match core::slice_symbol(&a) {
+                            Ok(r) => (r.text, false),
+                            Err(e) => (e.to_string(), true),
+                        }
+                    }
+                    "slice_symbols" => {
+                        let symbols = args
+                            .get("symbols")
+                            .and_then(|v| v.as_array())
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        let a = core::SliceSymbolsArgs {
+                            root: args
+                                .get("root")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            symbols,
+                            context_lines: args
+                                .get("context_lines")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            max_chars: args
+                                .get("max_chars")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            stats: args.get("stats").and_then(|v| v.as_bool()),
+                            depth: args
+                                .get("depth")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            direction: args.get("direction").and_then(|v| v.as_str()).and_then(
+                                |s| match s.to_lowercase().as_str() {
+                                    "callers" => Some(core::models::TraversalDirection::Callers),
+                                    "callees" => Some(core::models::TraversalDirection::Callees),
+                                    "both" => Some(core::models::TraversalDirection::Both),
+                                    _ => None,
+                                },
+                            ),
+                            scope: args
+                                .get("scope")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            }),
+                        };
+                        match core::slice_symbols(&a) {
+                            Ok(r) => (r.text, false),
+                            Err(e) => (e.to_string(), true),
+                        }
+                    }
+                    "slice_changed_symbols" => {
+                        let a = core::SliceChangedArgs {
+                            root: args
+                                .get("root")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            base_ref: args
+                                .get("base_ref")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            include_callers: args.get("include_callers").and_then(|v| v.as_bool()),
+                            max_chars: args
+                                .get("max_chars")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            stats: args.get("stats").and_then(|v| v.as_bool()),
+                            depth: args
+                                .get("depth")
+                                .and_then(|v| v.as_u64())
+                                .map(|n| n as usize),
+                            direction: args.get("direction").and_then(|v| v.as_str()).and_then(
+                                |s| match s.to_lowercase().as_str() {
+                                    "callers" => Some(core::models::TraversalDirection::Callers),
+                                    "callees" => Some(core::models::TraversalDirection::Callees),
+                                    "both" => Some(core::models::TraversalDirection::Both),
+                                    _ => None,
+                                },
+                            ),
+                            scope: args
+                                .get("scope")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            }),
+                        };
+                        match core::slice_changed_symbols(&a) {
+                            Ok(r) => (r.text, false),
+                            Err(e) => (e.to_string(), true),
+                        }
+                    }
+                    "read_node" => {
+                        let p = args
+                            .get("path")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let s =
+                            args.get("start_line").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
+                        let e = args.get("end_line").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
+                        let a = core::ReadNodeArgs {
+                            path: p,
+                            start_line: s,
+                            end_line: e,
+                        };
+                        match core::read_node(&a) {
+                            Ok(r) => (r.text, false),
+                            Err(e) => (e.to_string(), true),
+                        }
+                    }
+                    _ => (format!("unknown tool: {tool_name}"), true),
+                };
+            json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":text}],"isError":is_error}})
         } else {
             json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"method not found"}})
         };
