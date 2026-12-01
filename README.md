@@ -13,7 +13,7 @@
 [![Homebrew](https://img.shields.io/badge/Homebrew-bigwalkdoe%2Ftap-FBB040.svg)](https://github.com/bigwalkdoe/homebrew-tap)
 [![SQLite Cached](https://img.shields.io/badge/cache-SQLite_mtime-003B57.svg)](https://sqlite.org)
 
-[![mcprush](https://mcprush.com/badge/treecut-mcp/score.svg)](https://mcprush.com/to/treecut-mcp?ref=badge)
+[![treecut MCP on mcprush](https://mcprush.com/badge/treecut-mcp/score.svg)](https://mcprush.com/to/treecut-mcp?ref=badge)
 
 Stop dumping 1,500-line files into your LLM's context window.<br/>
 `treecut` parses your codebase in milliseconds and extracts only the exact definitions, callers, and Git-diff blast radius your agent needs.
