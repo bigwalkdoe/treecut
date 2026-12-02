@@ -262,31 +262,33 @@ pub async fn run() {
                     let end_line = args.get("end_line").and_then(|v| v.as_u64());
                     if path.is_empty() {
                         ("missing required argument: path".to_string(), None, true)
-                    } else if start_line.is_none() {
+                    } else if let Some(start_line) = start_line {
+                        if let Some(end_line) = end_line {
+                            let a = core::ReadNodeArgs {
+                                path: path.to_string(),
+                                start_line: start_line as usize,
+                                end_line: end_line as usize,
+                            };
+                            match core::read_node(&a) {
+                                Ok(r) => {
+                                    let (t, s) = format_tool_output(r);
+                                    (t, s, false)
+                                }
+                                Err(e) => (e.to_string(), None, true),
+                            }
+                        } else {
+                            (
+                                "missing required argument: end_line".to_string(),
+                                None,
+                                true,
+                            )
+                        }
+                    } else {
                         (
                             "missing required argument: start_line".to_string(),
                             None,
                             true,
                         )
-                    } else if end_line.is_none() {
-                        (
-                            "missing required argument: end_line".to_string(),
-                            None,
-                            true,
-                        )
-                    } else {
-                        let a = core::ReadNodeArgs {
-                            path: path.to_string(),
-                            start_line: start_line.unwrap() as usize,
-                            end_line: end_line.unwrap() as usize,
-                        };
-                        match core::read_node(&a) {
-                            Ok(r) => {
-                                let (t, s) = format_tool_output(r);
-                                (t, s, false)
-                            }
-                            Err(e) => (e.to_string(), None, true),
-                        }
                     }
                 }
                 _ => (format!("unknown tool: {tool_name}"), None, true),
