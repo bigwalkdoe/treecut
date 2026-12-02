@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - MCP `tools/call` responses now include `Slice Statistics` when `stats: true` is requested (previously stats were computed but omitted).
+- MCP `tools/call` now returns `isError` with a clear message when required args are missing (`slice_symbol.symbol`, `slice_symbols.symbols`, `read_node.path/start_line/end_line`).
 
 ### Added
 - `exclude` alias for the `include` filter arg in CLI, MCP tool args, and serde models (clarifies that patterns exclude matching files).
