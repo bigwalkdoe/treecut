@@ -22,7 +22,7 @@ enum Commands {
         stats: bool,
         #[arg(long)]
         scope: Option<String>,
-        #[arg(long)]
+        #[arg(long, alias = "exclude")]
         include: Vec<String>,
     },
     Slice {
@@ -42,7 +42,7 @@ enum Commands {
         direction: Option<TraversalDirection>,
         #[arg(long)]
         scope: Option<String>,
-        #[arg(long)]
+        #[arg(long, alias = "exclude")]
         include: Vec<String>,
     },
     DiffSlice {
@@ -59,7 +59,7 @@ enum Commands {
         direction: Option<TraversalDirection>,
         #[arg(long)]
         scope: Option<String>,
-        #[arg(long)]
+        #[arg(long, alias = "exclude")]
         include: Vec<String>,
     },
     Ask {

@@ -739,3 +739,13 @@ fn cli_init_writes_commands_and_mcp_configs() {
     assert!(root.join(".mcp.json").exists());
     assert!(root.join(".cursor/mcp.json").exists());
 }
+
+#[test]
+fn include_accepts_exclude_alias() {
+    let args: core::SliceSymbolArgs = serde_json::from_value(serde_json::json!({
+        "symbol": "foo",
+        "exclude": ["**/*_test.rs"]
+    }))
+    .unwrap();
+    assert_eq!(args.include, Some(vec!["**/*_test.rs".to_string()]));
+}

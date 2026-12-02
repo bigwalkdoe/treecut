@@ -26,7 +26,7 @@ pub async fn run() {
             json!({"jsonrpc":"2.0","id":id,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"treecut","version":env!("CARGO_PKG_VERSION")}}})
         } else if method == "tools/list" {
             json!({"jsonrpc":"2.0","id":id,"result":{"tools":[
-                {"name":"repo_skeleton","description":"Generate a compressed repository skeleton with function bodies stripped out.","inputSchema":{"type":"object","properties":{"root":{"type":"string","description":"Repository root (defaults to cwd)"},"max_depth":{"type":"integer","description":"Max directory depth"},"max_chars":{"type":"integer","description":"Max output characters"},"no_cache":{"type":"boolean","description":"Disable SQLite mtime cache"},"stats":{"type":"boolean","description":"Include token-savings stats"},"scope":{"type":"string","description":"Sub-directory scope relative to root"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+                {"name":"repo_skeleton","description":"Generate a compressed repository skeleton with function bodies stripped out.","inputSchema":{"type":"object","properties":{"root":{"type":"string","description":"Repository root (defaults to cwd)"},"max_depth":{"type":"integer","description":"Max directory depth"},"max_chars":{"type":"integer","description":"Max output characters"},"no_cache":{"type":"boolean","description":"Disable SQLite mtime cache"},"stats":{"type":"boolean","description":"Include token-savings stats"},"scope":{"type":"string","description":"Sub-directory scope relative to root"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude (alias: exclude)"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
                 {"name":"slice_symbol","description":"Extract a symbol definition and cross-file call sites/call graph context.","inputSchema":{"type":"object","required":["symbol"],"properties":{"symbol":{"type":"string","description":"Symbol name to slice"},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer","description":"Traversal depth 1-4"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
                 {"name":"slice_symbols","description":"Slice multiple symbols in one call with deduplicated overlapping context.","inputSchema":{"type":"object","required":["symbols"],"properties":{"symbols":{"type":"array","items":{"type":"string"}},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
                 {"name":"slice_changed_symbols","description":"Slice symbols changed in git diff and optionally include callers.","inputSchema":{"type":"object","properties":{"root":{"type":"string"},"base_ref":{"type":"string","description":"Git base ref to diff against"},"include_callers":{"type":"boolean"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"}}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
@@ -65,12 +65,16 @@ pub async fn run() {
                                 .get("scope")
                                 .and_then(|v| v.as_str())
                                 .map(|s| s.to_string()),
-                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .map(|s| s.to_string())
-                                    .collect()
-                            }),
+                            include: args
+                                .get("include")
+                                .or_else(|| args.get("exclude"))
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|v| v.as_str())
+                                        .map(|s| s.to_string())
+                                        .collect()
+                                }),
                         };
                         match core::repo_skeleton(&a) {
                             Ok(r) => (format_tool_output(r), false),
@@ -114,12 +118,16 @@ pub async fn run() {
                                 .get("scope")
                                 .and_then(|v| v.as_str())
                                 .map(|s| s.to_string()),
-                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .map(|s| s.to_string())
-                                    .collect()
-                            }),
+                            include: args
+                                .get("include")
+                                .or_else(|| args.get("exclude"))
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|v| v.as_str())
+                                        .map(|s| s.to_string())
+                                        .collect()
+                                }),
                         };
                         match core::slice_symbol(&a) {
                             Ok(r) => (format_tool_output(r), false),
@@ -168,12 +176,16 @@ pub async fn run() {
                                 .get("scope")
                                 .and_then(|v| v.as_str())
                                 .map(|s| s.to_string()),
-                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .map(|s| s.to_string())
-                                    .collect()
-                            }),
+                            include: args
+                                .get("include")
+                                .or_else(|| args.get("exclude"))
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|v| v.as_str())
+                                        .map(|s| s.to_string())
+                                        .collect()
+                                }),
                         };
                         match core::slice_symbols(&a) {
                             Ok(r) => (format_tool_output(r), false),
@@ -212,12 +224,16 @@ pub async fn run() {
                                 .get("scope")
                                 .and_then(|v| v.as_str())
                                 .map(|s| s.to_string()),
-                            include: args.get("include").and_then(|v| v.as_array()).map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .map(|s| s.to_string())
-                                    .collect()
-                            }),
+                            include: args
+                                .get("include")
+                                .or_else(|| args.get("exclude"))
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|v| v.as_str())
+                                        .map(|s| s.to_string())
+                                        .collect()
+                                }),
                         };
                         match core::slice_changed_symbols(&a) {
                             Ok(r) => (format_tool_output(r), false),

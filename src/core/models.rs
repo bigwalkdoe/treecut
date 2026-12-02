@@ -24,7 +24,8 @@ pub struct RepoSkeletonArgs {
     pub stats: Option<bool>,
     #[serde(default)]
     pub scope: Option<String>,
-    #[serde(default)]
+    /// Glob patterns to exclude (matched files are skipped). Serde alias: `exclude`.
+    #[serde(default, alias = "exclude")]
     pub include: Option<Vec<String>>,
 }
 
@@ -61,7 +62,8 @@ pub struct SliceSymbolArgs {
     pub direction: Option<TraversalDirection>,
     #[serde(default)]
     pub scope: Option<String>,
-    #[serde(default)]
+    /// Glob patterns to exclude (matched files are skipped). Serde alias: `exclude`.
+    #[serde(default, alias = "exclude")]
     pub include: Option<Vec<String>>,
 }
 
@@ -82,7 +84,8 @@ pub struct SliceSymbolsArgs {
     pub direction: Option<TraversalDirection>,
     #[serde(default)]
     pub scope: Option<String>,
-    #[serde(default)]
+    /// Glob patterns to exclude (matched files are skipped). Serde alias: `exclude`.
+    #[serde(default, alias = "exclude")]
     pub include: Option<Vec<String>>,
 }
 
@@ -104,7 +107,8 @@ pub struct SliceChangedArgs {
     pub direction: Option<TraversalDirection>,
     #[serde(default)]
     pub scope: Option<String>,
-    #[serde(default)]
+    /// Glob patterns to exclude (matched files are skipped). Serde alias: `exclude`.
+    #[serde(default, alias = "exclude")]
     pub include: Option<Vec<String>>,
 }
 
