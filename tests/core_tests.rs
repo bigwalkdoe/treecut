@@ -616,6 +616,37 @@ fn mcp_initialize_reports_package_version() {
 }
 
 #[test]
+fn mcp_tools_call_returns_stats_when_requested() {
+    let bin = env!("CARGO_BIN_EXE_treecut");
+    let dir = tempdir().unwrap();
+    std::fs::write(dir.path().join("lib.rs"), "pub fn hello() {}\n").unwrap();
+    let root = dir.path().to_str().unwrap().replace('\\', "/");
+
+    let mut child = Command::new(bin)
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(
+        stdin,
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{}}}}"#
+    )
+    .unwrap();
+    let req = format!(
+        r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"repo_skeleton","arguments":{{"root":"{}","stats":true}}}}}}"#,
+        root
+    );
+    writeln!(stdin, "{req}").unwrap();
+    drop(stdin);
+    let out = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("Slice Statistics"), "stdout: {stdout}");
+    assert!(stdout.contains("Files scanned:"), "stdout: {stdout}");
+}
+
+#[test]
 fn slice_symbol_handles_cycles() {
     let dir = tempdir().unwrap();
     let root = dir.path();
