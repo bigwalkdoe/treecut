@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-03
+
 ### Fixed
 - MCP `tools/call` responses now include `Slice Statistics` when `stats: true` is requested (previously stats were computed but omitted).
 - MCP `tools/call` now returns `isError` with a clear message when required args are missing (`slice_symbol.symbol`, `slice_symbols.symbols`, `read_node.path/start_line/end_line`).
