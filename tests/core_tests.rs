@@ -644,6 +644,7 @@ fn mcp_tools_call_returns_stats_when_requested() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("Slice Statistics"), "stdout: {stdout}");
     assert!(stdout.contains("Files scanned:"), "stdout: {stdout}");
+    assert!(stdout.contains("files_scanned"), "stdout: {stdout}");
 }
 
 #[test]
