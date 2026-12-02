@@ -774,3 +774,41 @@ fn mcp_tools_call_validates_required_args() {
         "stdout: {stdout}"
     );
 }
+
+#[test]
+fn diff_slice_respects_include_callers_false() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let repo = git2::Repository::init(root).unwrap();
+    std::fs::write(
+        root.join("lib.rs"),
+        "pub fn leaf() {}\n\n\n\n\n\n\npub fn mid() { leaf(); }\n\n\n\n\n\n\npub fn top() { mid(); }\n",
+    )
+    .unwrap();
+    let mut index = repo.index().unwrap();
+    index.add_path(std::path::Path::new("lib.rs")).unwrap();
+    index.write().unwrap();
+    let tree_id = index.write_tree().unwrap();
+    let tree = repo.find_tree(tree_id).unwrap();
+    let sig = git2::Signature::now("t", "t@t.com").unwrap();
+    repo.commit(Some("HEAD"), &sig, &sig, "init", &tree, &[])
+        .unwrap();
+    std::fs::write(
+        root.join("lib.rs"),
+        "pub fn leaf() {}\n\n\n\n\n\n\npub fn mid() { leaf(); /* changed */ }\n\n\n\n\n\n\npub fn top() { mid(); }\n",
+    )
+    .unwrap();
+
+    let args = core::SliceChangedArgs {
+        root: Some(root.to_str().unwrap().into()),
+        include_callers: Some(false),
+        ..Default::default()
+    };
+    let r = core::slice_changed_symbols(&args).unwrap();
+    assert!(r.text.contains("fn mid()"), "should include changed symbol");
+    assert!(
+        !r.text.contains("fn top()"),
+        "should not include caller when include_callers=false, got: {}",
+        r.text
+    );
+}

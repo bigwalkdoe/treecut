@@ -106,6 +106,10 @@ pub fn slice_changed_symbols(args: &SliceChangedArgs) -> Result<ToolOutput> {
 
     for sym in &modified_symbols {
         out.push_str(&format!("=== Modified symbol: {} ===\n", sym));
+        let direction = match (args.include_callers, args.direction) {
+            (Some(false), None) => Some(crate::core::models::TraversalDirection::Callees),
+            _ => args.direction,
+        };
         let r = slice_symbols(&SliceSymbolsArgs {
             root: Some(root.clone()),
             symbols: vec![sym.clone()],
@@ -113,7 +117,7 @@ pub fn slice_changed_symbols(args: &SliceChangedArgs) -> Result<ToolOutput> {
             max_chars: Some(max_chars),
             stats: Some(track_stats),
             depth: args.depth,
-            direction: args.direction,
+            direction,
             scope: args.scope.clone(),
             include: args.include.clone(),
         })?;
