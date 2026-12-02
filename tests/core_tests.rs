@@ -749,3 +749,28 @@ fn include_accepts_exclude_alias() {
     .unwrap();
     assert_eq!(args.include, Some(vec!["**/*_test.rs".to_string()]));
 }
+
+#[test]
+fn mcp_tools_call_validates_required_args() {
+    let bin = env!("CARGO_BIN_EXE_treecut");
+    let mut child = Command::new(bin)
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(
+        stdin,
+        r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"slice_symbol","arguments":{{}}}}}}"#
+    )
+    .unwrap();
+    drop(stdin);
+    let out = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("isError"), "stdout: {stdout}");
+    assert!(
+        stdout.contains("missing required argument: symbol"),
+        "stdout: {stdout}"
+    );
+}

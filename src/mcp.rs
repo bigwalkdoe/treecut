@@ -43,56 +43,54 @@ pub async fn run() {
                 .and_then(|p| p.get("arguments"))
                 .cloned()
                 .unwrap_or(json!({}));
-            let (text, is_error) =
-                match tool_name {
-                    "repo_skeleton" => {
-                        let a = core::RepoSkeletonArgs {
-                            root: args
-                                .get("root")
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string()),
-                            max_depth: args
-                                .get("max_depth")
-                                .and_then(|v| v.as_u64())
-                                .map(|n| n as usize),
-                            max_chars: args
-                                .get("max_chars")
-                                .and_then(|v| v.as_u64())
-                                .map(|n| n as usize),
-                            no_cache: args.get("no_cache").and_then(|v| v.as_bool()),
-                            stats: args.get("stats").and_then(|v| v.as_bool()),
-                            scope: args
-                                .get("scope")
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string()),
-                            include: args
-                                .get("include")
-                                .or_else(|| args.get("exclude"))
-                                .and_then(|v| v.as_array())
-                                .map(|arr| {
-                                    arr.iter()
-                                        .filter_map(|v| v.as_str())
-                                        .map(|s| s.to_string())
-                                        .collect()
-                                }),
-                        };
-                        match core::repo_skeleton(&a) {
-                            Ok(r) => (format_tool_output(r), false),
-                            Err(e) => (e.to_string(), true),
-                        }
-                    }
-                    "slice_symbol" => {
-                        let sym = args
-                            .get("symbol")
+            let (text, is_error) = match tool_name {
+                "repo_skeleton" => {
+                    let a = core::RepoSkeletonArgs {
+                        root: args
+                            .get("root")
                             .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string();
+                            .map(|s| s.to_string()),
+                        max_depth: args
+                            .get("max_depth")
+                            .and_then(|v| v.as_u64())
+                            .map(|n| n as usize),
+                        max_chars: args
+                            .get("max_chars")
+                            .and_then(|v| v.as_u64())
+                            .map(|n| n as usize),
+                        no_cache: args.get("no_cache").and_then(|v| v.as_bool()),
+                        stats: args.get("stats").and_then(|v| v.as_bool()),
+                        scope: args
+                            .get("scope")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                        include: args
+                            .get("include")
+                            .or_else(|| args.get("exclude"))
+                            .and_then(|v| v.as_array())
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            }),
+                    };
+                    match core::repo_skeleton(&a) {
+                        Ok(r) => (format_tool_output(r), false),
+                        Err(e) => (e.to_string(), true),
+                    }
+                }
+                "slice_symbol" => {
+                    let sym = args.get("symbol").and_then(|v| v.as_str()).unwrap_or("");
+                    if sym.is_empty() {
+                        ("missing required argument: symbol".to_string(), true)
+                    } else {
                         let a = core::SliceSymbolArgs {
                             root: args
                                 .get("root")
                                 .and_then(|v| v.as_str())
                                 .map(|s| s.to_string()),
-                            symbol: sym,
+                            symbol: sym.to_string(),
                             context_lines: args
                                 .get("context_lines")
                                 .and_then(|v| v.as_u64())
@@ -134,17 +132,21 @@ pub async fn run() {
                             Err(e) => (e.to_string(), true),
                         }
                     }
-                    "slice_symbols" => {
-                        let symbols = args
-                            .get("symbols")
-                            .and_then(|v| v.as_array())
-                            .map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .map(|s| s.to_string())
-                                    .collect()
-                            })
-                            .unwrap_or_default();
+                }
+                "slice_symbols" => {
+                    let symbols: Vec<String> = args
+                        .get("symbols")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|v| v.as_str())
+                                .map(|s| s.to_string())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if symbols.is_empty() {
+                        ("missing required argument: symbols".to_string(), true)
+                    } else {
                         let a = core::SliceSymbolsArgs {
                             root: args
                                 .get("root")
@@ -192,75 +194,80 @@ pub async fn run() {
                             Err(e) => (e.to_string(), true),
                         }
                     }
-                    "slice_changed_symbols" => {
-                        let a = core::SliceChangedArgs {
-                            root: args
-                                .get("root")
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string()),
-                            base_ref: args
-                                .get("base_ref")
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string()),
-                            include_callers: args.get("include_callers").and_then(|v| v.as_bool()),
-                            max_chars: args
-                                .get("max_chars")
-                                .and_then(|v| v.as_u64())
-                                .map(|n| n as usize),
-                            stats: args.get("stats").and_then(|v| v.as_bool()),
-                            depth: args
-                                .get("depth")
-                                .and_then(|v| v.as_u64())
-                                .map(|n| n as usize),
-                            direction: args.get("direction").and_then(|v| v.as_str()).and_then(
-                                |s| match s.to_lowercase().as_str() {
-                                    "callers" => Some(core::models::TraversalDirection::Callers),
-                                    "callees" => Some(core::models::TraversalDirection::Callees),
-                                    "both" => Some(core::models::TraversalDirection::Both),
-                                    _ => None,
-                                },
-                            ),
-                            scope: args
-                                .get("scope")
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string()),
-                            include: args
-                                .get("include")
-                                .or_else(|| args.get("exclude"))
-                                .and_then(|v| v.as_array())
-                                .map(|arr| {
-                                    arr.iter()
-                                        .filter_map(|v| v.as_str())
-                                        .map(|s| s.to_string())
-                                        .collect()
-                                }),
-                        };
-                        match core::slice_changed_symbols(&a) {
-                            Ok(r) => (format_tool_output(r), false),
-                            Err(e) => (e.to_string(), true),
-                        }
-                    }
-                    "read_node" => {
-                        let p = args
-                            .get("path")
+                }
+                "slice_changed_symbols" => {
+                    let a = core::SliceChangedArgs {
+                        root: args
+                            .get("root")
                             .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string();
-                        let s =
-                            args.get("start_line").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
-                        let e = args.get("end_line").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
+                            .map(|s| s.to_string()),
+                        base_ref: args
+                            .get("base_ref")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                        include_callers: args.get("include_callers").and_then(|v| v.as_bool()),
+                        max_chars: args
+                            .get("max_chars")
+                            .and_then(|v| v.as_u64())
+                            .map(|n| n as usize),
+                        stats: args.get("stats").and_then(|v| v.as_bool()),
+                        depth: args
+                            .get("depth")
+                            .and_then(|v| v.as_u64())
+                            .map(|n| n as usize),
+                        direction: args
+                            .get("direction")
+                            .and_then(|v| v.as_str())
+                            .and_then(|s| match s.to_lowercase().as_str() {
+                                "callers" => Some(core::models::TraversalDirection::Callers),
+                                "callees" => Some(core::models::TraversalDirection::Callees),
+                                "both" => Some(core::models::TraversalDirection::Both),
+                                _ => None,
+                            }),
+                        scope: args
+                            .get("scope")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                        include: args
+                            .get("include")
+                            .or_else(|| args.get("exclude"))
+                            .and_then(|v| v.as_array())
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            }),
+                    };
+                    match core::slice_changed_symbols(&a) {
+                        Ok(r) => (format_tool_output(r), false),
+                        Err(e) => (e.to_string(), true),
+                    }
+                }
+                "read_node" => {
+                    let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                    let start_line = args.get("start_line").and_then(|v| v.as_u64());
+                    let end_line = args.get("end_line").and_then(|v| v.as_u64());
+                    if path.is_empty() {
+                        ("missing required argument: path".to_string(), true)
+                    } else if start_line.is_none() {
+                        ("missing required argument: start_line".to_string(), true)
+                    } else if end_line.is_none() {
+                        ("missing required argument: end_line".to_string(), true)
+                    } else {
                         let a = core::ReadNodeArgs {
-                            path: p,
-                            start_line: s,
-                            end_line: e,
+                            path: path.to_string(),
+                            start_line: start_line.unwrap() as usize,
+                            end_line: end_line.unwrap() as usize,
                         };
                         match core::read_node(&a) {
                             Ok(r) => (format_tool_output(r), false),
                             Err(e) => (e.to_string(), true),
                         }
                     }
-                    _ => (format!("unknown tool: {tool_name}"), true),
-                };
+                }
+                _ => (format!("unknown tool: {tool_name}"), true),
+            };
             json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":text}],"isError":is_error}})
         } else {
             json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"method not found"}})
