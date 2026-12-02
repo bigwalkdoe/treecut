@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- MCP `tools/call` responses now include `Slice Statistics` when `stats: true` is requested (previously stats were computed but omitted).
+
 ## [0.4.4] - 2026-11-27
 
 ### Added

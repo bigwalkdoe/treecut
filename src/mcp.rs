@@ -73,7 +73,7 @@ pub async fn run() {
                             }),
                         };
                         match core::repo_skeleton(&a) {
-                            Ok(r) => (r.text, false),
+                            Ok(r) => (format_tool_output(r), false),
                             Err(e) => (e.to_string(), true),
                         }
                     }
@@ -122,7 +122,7 @@ pub async fn run() {
                             }),
                         };
                         match core::slice_symbol(&a) {
-                            Ok(r) => (r.text, false),
+                            Ok(r) => (format_tool_output(r), false),
                             Err(e) => (e.to_string(), true),
                         }
                     }
@@ -176,7 +176,7 @@ pub async fn run() {
                             }),
                         };
                         match core::slice_symbols(&a) {
-                            Ok(r) => (r.text, false),
+                            Ok(r) => (format_tool_output(r), false),
                             Err(e) => (e.to_string(), true),
                         }
                     }
@@ -220,7 +220,7 @@ pub async fn run() {
                             }),
                         };
                         match core::slice_changed_symbols(&a) {
-                            Ok(r) => (r.text, false),
+                            Ok(r) => (format_tool_output(r), false),
                             Err(e) => (e.to_string(), true),
                         }
                     }
@@ -239,7 +239,7 @@ pub async fn run() {
                             end_line: e,
                         };
                         match core::read_node(&a) {
-                            Ok(r) => (r.text, false),
+                            Ok(r) => (format_tool_output(r), false),
                             Err(e) => (e.to_string(), true),
                         }
                     }
@@ -251,5 +251,21 @@ pub async fn run() {
         };
         let _ = writeln!(stdout, "{}", resp);
         let _ = stdout.flush();
+    }
+}
+
+fn format_tool_output(out: core::ToolOutput) -> String {
+    match out.stats {
+        Some(stats) => format!(
+            "{}\n\n=== Slice Statistics ===\nFiles scanned:       {}\nFiles matched:       {}\nFull files (bytes):  {}\nSliced output (bytes): {}\nEst. tokens saved:   {}\nReduction:           {:.1}%",
+            out.text,
+            stats.files_scanned,
+            stats.files_matched,
+            stats.full_files_bytes,
+            stats.sliced_bytes,
+            stats.estimated_tokens_saved,
+            stats.reduction_percent
+        ),
+        None => out.text,
     }
 }
