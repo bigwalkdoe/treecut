@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `exclude` alias for the `include` filter arg in CLI, MCP tool args, and serde models (clarifies that patterns exclude matching files).
 - MCP tool schemas now declare the `exclude` property alongside `include`.
+- MCP `tools/call` responses now include a second machine-readable JSON text content block with stats when `stats: true`.
 
 ## [0.4.4] - 2026-11-27
 

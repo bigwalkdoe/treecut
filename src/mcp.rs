@@ -43,7 +43,7 @@ pub async fn run() {
                 .and_then(|p| p.get("arguments"))
                 .cloned()
                 .unwrap_or(json!({}));
-            let (text, is_error) = match tool_name {
+            let (text, stats_json, is_error) = match tool_name {
                 "repo_skeleton" => {
                     let a = core::RepoSkeletonArgs {
                         root: args
@@ -76,14 +76,17 @@ pub async fn run() {
                             }),
                     };
                     match core::repo_skeleton(&a) {
-                        Ok(r) => (format_tool_output(r), false),
-                        Err(e) => (e.to_string(), true),
+                        Ok(r) => {
+                            let (t, s) = format_tool_output(r);
+                            (t, s, false)
+                        }
+                        Err(e) => (e.to_string(), None, true),
                     }
                 }
                 "slice_symbol" => {
                     let sym = args.get("symbol").and_then(|v| v.as_str()).unwrap_or("");
                     if sym.is_empty() {
-                        ("missing required argument: symbol".to_string(), true)
+                        ("missing required argument: symbol".to_string(), None, true)
                     } else {
                         let a = core::SliceSymbolArgs {
                             root: args
@@ -128,8 +131,11 @@ pub async fn run() {
                                 }),
                         };
                         match core::slice_symbol(&a) {
-                            Ok(r) => (format_tool_output(r), false),
-                            Err(e) => (e.to_string(), true),
+                            Ok(r) => {
+                                let (t, s) = format_tool_output(r);
+                                (t, s, false)
+                            }
+                            Err(e) => (e.to_string(), None, true),
                         }
                     }
                 }
@@ -145,7 +151,7 @@ pub async fn run() {
                         })
                         .unwrap_or_default();
                     if symbols.is_empty() {
-                        ("missing required argument: symbols".to_string(), true)
+                        ("missing required argument: symbols".to_string(), None, true)
                     } else {
                         let a = core::SliceSymbolsArgs {
                             root: args
@@ -190,8 +196,11 @@ pub async fn run() {
                                 }),
                         };
                         match core::slice_symbols(&a) {
-                            Ok(r) => (format_tool_output(r), false),
-                            Err(e) => (e.to_string(), true),
+                            Ok(r) => {
+                                let (t, s) = format_tool_output(r);
+                                (t, s, false)
+                            }
+                            Err(e) => (e.to_string(), None, true),
                         }
                     }
                 }
@@ -240,8 +249,11 @@ pub async fn run() {
                             }),
                     };
                     match core::slice_changed_symbols(&a) {
-                        Ok(r) => (format_tool_output(r), false),
-                        Err(e) => (e.to_string(), true),
+                        Ok(r) => {
+                            let (t, s) = format_tool_output(r);
+                            (t, s, false)
+                        }
+                        Err(e) => (e.to_string(), None, true),
                     }
                 }
                 "read_node" => {
@@ -249,11 +261,19 @@ pub async fn run() {
                     let start_line = args.get("start_line").and_then(|v| v.as_u64());
                     let end_line = args.get("end_line").and_then(|v| v.as_u64());
                     if path.is_empty() {
-                        ("missing required argument: path".to_string(), true)
+                        ("missing required argument: path".to_string(), None, true)
                     } else if start_line.is_none() {
-                        ("missing required argument: start_line".to_string(), true)
+                        (
+                            "missing required argument: start_line".to_string(),
+                            None,
+                            true,
+                        )
                     } else if end_line.is_none() {
-                        ("missing required argument: end_line".to_string(), true)
+                        (
+                            "missing required argument: end_line".to_string(),
+                            None,
+                            true,
+                        )
                     } else {
                         let a = core::ReadNodeArgs {
                             path: path.to_string(),
@@ -261,14 +281,21 @@ pub async fn run() {
                             end_line: end_line.unwrap() as usize,
                         };
                         match core::read_node(&a) {
-                            Ok(r) => (format_tool_output(r), false),
-                            Err(e) => (e.to_string(), true),
+                            Ok(r) => {
+                                let (t, s) = format_tool_output(r);
+                                (t, s, false)
+                            }
+                            Err(e) => (e.to_string(), None, true),
                         }
                     }
                 }
-                _ => (format!("unknown tool: {tool_name}"), true),
+                _ => (format!("unknown tool: {tool_name}"), None, true),
             };
-            json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":text}],"isError":is_error}})
+            let mut content = vec![json!({"type":"text","text":text})];
+            if let Some(stats) = stats_json {
+                content.push(json!({"type":"text","text":stats.to_string()}));
+            }
+            json!({"jsonrpc":"2.0","id":id,"result":{"content":content,"isError":is_error}})
         } else {
             json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"method not found"}})
         };
@@ -277,18 +304,29 @@ pub async fn run() {
     }
 }
 
-fn format_tool_output(out: core::ToolOutput) -> String {
+fn format_tool_output(out: core::ToolOutput) -> (String, Option<Value>) {
     match out.stats {
-        Some(stats) => format!(
-            "{}\n\n=== Slice Statistics ===\nFiles scanned:       {}\nFiles matched:       {}\nFull files (bytes):  {}\nSliced output (bytes): {}\nEst. tokens saved:   {}\nReduction:           {:.1}%",
-            out.text,
-            stats.files_scanned,
-            stats.files_matched,
-            stats.full_files_bytes,
-            stats.sliced_bytes,
-            stats.estimated_tokens_saved,
-            stats.reduction_percent
-        ),
-        None => out.text,
+        Some(stats) => {
+            let stats_json = json!({
+                "files_scanned": stats.files_scanned,
+                "files_matched": stats.files_matched,
+                "full_files_bytes": stats.full_files_bytes,
+                "sliced_bytes": stats.sliced_bytes,
+                "estimated_tokens_saved": stats.estimated_tokens_saved,
+                "reduction_percent": stats.reduction_percent
+            });
+            let text = format!(
+                "{}\n\n=== Slice Statistics ===\nFiles scanned:       {}\nFiles matched:       {}\nFull files (bytes):  {}\nSliced output (bytes): {}\nEst. tokens saved:   {}\nReduction:           {:.1}%",
+                out.text,
+                stats.files_scanned,
+                stats.files_matched,
+                stats.full_files_bytes,
+                stats.sliced_bytes,
+                stats.estimated_tokens_saved,
+                stats.reduction_percent
+            );
+            (text, Some(stats_json))
+        }
+        None => (out.text, None),
     }
 }
