@@ -344,6 +344,7 @@ jobs:
     needs:
       - plan
       - host
+      - publish-crates-io
     if: ${{ needs.plan.outputs.publishing == 'true' }}
     runs-on: "ubuntu-22.04"
     permissions:
