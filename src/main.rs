@@ -102,6 +102,10 @@ async fn main() {
         .with_writer(std::io::stderr)
         .with_ansi(false)
         .try_init();
+    if let Err(e) = treecut::license::check().await {
+        eprintln!("license error: {e}");
+        std::process::exit(1);
+    }
     let cli = Cli::parse();
     match cli.command {
         Commands::Mcp => treecut::mcp::run().await,
