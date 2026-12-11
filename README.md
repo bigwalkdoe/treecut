@@ -327,7 +327,7 @@ The `--scope` path is resolved relative to `--path` (or current directory). The 
 
 ## Contributing
 
-Contributions are welcome—especially new `tree-sitter` language queries, benchmark suites, and edge-case fixtures.
+Contributions are welcome,especially new `tree-sitter` language queries, benchmark suites, and edge-case fixtures.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, validation expectations, and PR guidance. For CI and local validation details, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
