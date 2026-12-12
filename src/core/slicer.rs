@@ -3,18 +3,16 @@ use crate::core::models::{
     ImportAlias, ParsedFile, ReadNodeArgs, SliceStats, SliceSymbolArgs, SliceSymbolsArgs,
     SymbolInfo, ToolOutput, TraversalDirection,
 };
-use crate::core::parser::{lang_for, parse_file_with_imports_tree, skeleton_text};
+use crate::core::parser::{parse_file_with_imports_tree, parse_tree, skeleton_text};
 use crate::core::walker::{language_for, walk_files};
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use tree_sitter::{Node, Parser};
+use tree_sitter::Node;
 
 struct SliceFile {
     source: String,
     parsed: ParsedFile,
-    // Staged for the callers/both tree-reuse pass; call sites still re-parse here.
-    #[allow(dead_code)]
     tree: Option<tree_sitter::Tree>,
 }
 
@@ -358,6 +356,14 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
         // Print header for call sites section
         out.push_str("\n=== [Call Sites] ===\n");
 
+        // Ensure a tree is available for every file in this call (reuse the
+        // Phase-1 tree on a cache miss, parse once on a cache hit).
+        for (f, sf) in file_cache.iter_mut() {
+            if sf.tree.is_none() {
+                sf.tree = parse_tree(Path::new(f), &sf.source);
+            }
+        }
+
         // Process each file once, finding call sites for all symbols
         for (file, sf) in &file_cache {
             if out.len() >= max_chars {
@@ -371,18 +377,8 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
                 None => continue,
             };
 
-            // Re-parse to get tree for identifier references
-            let Some(lang_str) = language_for(Path::new(file)) else {
-                continue;
-            };
-            let Some(ts_lang) = lang_for(lang_str) else {
-                continue;
-            };
-            let mut parser = Parser::new();
-            if parser.set_language(&ts_lang).is_err() {
-                continue;
-            }
-            let Some(tree) = parser.parse(source, None) else {
+            // Reuse the Phase-1 tree (filled by the prepass above).
+            let Some(tree) = sf.tree.as_ref() else {
                 continue;
             };
 
