@@ -1033,3 +1033,35 @@ fn no_cache_skips_sqlite_cache() {
         "no_cache must not create .treecut"
     );
 }
+
+#[test]
+fn callers_output_matches_uncached_with_alias_fixtures() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    std::fs::write(
+        root.join("b.rs"),
+        "use crate::a::alpha as renamed;\npub fn caller() { renamed(); }\n",
+    )
+    .unwrap();
+    let mut cached = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        direction: Some(core::TraversalDirection::Callers),
+        ..Default::default()
+    };
+    let first = core::slice_symbol(&cached).unwrap().text;
+    assert!(
+        first.contains("caller"),
+        "call site should be found on cold call: {}",
+        first
+    );
+    let second = core::slice_symbol(&cached).unwrap().text;
+    cached.no_cache = Some(true);
+    let uncached = core::slice_symbol(&cached).unwrap().text;
+    assert_eq!(first, second, "warm cache must not change output");
+    assert_eq!(
+        second, uncached,
+        "tree reuse must preserve alias-aware call sites"
+    );
+}
