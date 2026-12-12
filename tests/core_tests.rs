@@ -813,3 +813,21 @@ fn diff_slice_respects_include_callers_false() {
         r.text
     );
 }
+
+#[test]
+fn parse_helpers_return_tree_and_symbols() {
+    let path = fixture_path("rust", "lib.rs");
+    let source = std::fs::read_to_string(&path).unwrap();
+    let (parsed, tree) = core::parser::parse_file_with_imports_tree(&path, &source);
+    assert!(!parsed.symbols.is_empty());
+    assert!(tree.is_some());
+    assert!(core::parser::parse_tree(&path, &source).is_some());
+}
+
+#[test]
+fn parse_helpers_handle_unknown_extension() {
+    let path = std::path::Path::new("notes.txt");
+    let (parsed, tree) = core::parser::parse_file_with_imports_tree(path, "hello\n");
+    assert!(parsed.symbols.is_empty());
+    assert!(tree.is_none());
+}
