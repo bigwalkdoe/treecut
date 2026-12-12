@@ -841,3 +841,195 @@ fn no_cache_field_is_deserializable() {
         serde_json::from_value(serde_json::json!({ "symbol": "alpha" })).unwrap();
     assert_eq!(defaulted.no_cache, None);
 }
+
+#[test]
+fn slicer_populates_file_index_cache() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let _ = core::slice_symbol(&args).unwrap();
+    let conn = rusqlite::Connection::open(root.join(".treecut/cache.db")).unwrap();
+    let json: String = conn
+        .query_row(
+            "SELECT symbols_json FROM file_index WHERE rel_path='a.rs'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(json.contains("alpha"));
+}
+
+#[test]
+fn slicer_uses_cached_symbols() {
+    // Slice once to populate, then rewrite symbols_json in the DB with a
+    // different start_line while leaving mtime/length untouched.
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let _ = core::slice_symbol(&args).unwrap();
+
+    let injected = serde_json::json!([{
+        "name": "alpha", "kind": "function", "file": "a.rs",
+        "start_line": 2, "end_line": 2,
+        "enclosing_symbol": null, "callees": []
+    }])
+    .to_string();
+    let conn = rusqlite::Connection::open(root.join(".treecut/cache.db")).unwrap();
+    conn.execute(
+        "UPDATE file_index SET symbols_json=?1 WHERE rel_path='a.rs'",
+        rusqlite::params![injected],
+    )
+    .unwrap();
+    drop(conn);
+
+    let r = core::slice_symbol(&args).unwrap();
+    assert!(
+        r.text.contains("a.rs:2-2"),
+        "cached symbols must be consumed: {}",
+        r.text
+    );
+}
+
+#[test]
+fn slicer_reparses_on_corrupt_cache_json() {
+    // As above, but set symbols_json to invalid JSON; output must be the
+    // normal uncached slice.
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let _ = core::slice_symbol(&args).unwrap();
+    let conn = rusqlite::Connection::open(root.join(".treecut/cache.db")).unwrap();
+    conn.execute(
+        "UPDATE file_index SET symbols_json='not json' WHERE rel_path='a.rs'",
+        [],
+    )
+    .unwrap();
+    drop(conn);
+    let r = core::slice_symbol(&args).unwrap();
+    assert!(
+        r.text.contains("a.rs:1-1"),
+        "corrupt cache must be ignored: {}",
+        r.text
+    );
+}
+
+#[test]
+fn repo_skeleton_cache_warms_slicer() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    let map = core::RepoSkeletonArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        ..Default::default()
+    };
+    let _ = core::repo_skeleton(&map).unwrap();
+    let injected = serde_json::json!([{
+        "name": "alpha", "kind": "function", "file": "a.rs",
+        "start_line": 2, "end_line": 2,
+        "enclosing_symbol": null, "callees": []
+    }])
+    .to_string();
+    let conn = rusqlite::Connection::open(root.join(".treecut/cache.db")).unwrap();
+    conn.execute(
+        "UPDATE file_index SET symbols_json=?1 WHERE rel_path='a.rs'",
+        rusqlite::params![injected],
+    )
+    .unwrap();
+    drop(conn);
+    let slice = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let r = core::slice_symbol(&slice).unwrap();
+    assert!(
+        r.text.contains("a.rs:2-2"),
+        "skeleton cache must warm the slicer"
+    );
+}
+
+#[test]
+fn slicer_invalidates_on_mtime_change() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let _ = core::slice_symbol(&args).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(10));
+    std::fs::write(root.join("a.rs"), "pub fn alpha() { let marker = 1; }\n").unwrap();
+    let r = core::slice_symbol(&args).unwrap();
+    assert!(r.text.contains("marker"), "stale cache must be invalidated");
+}
+
+#[test]
+fn slicer_falls_back_when_cache_open_fails() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    std::fs::write(root.join(".treecut"), "not a directory").unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let r = core::slice_symbol(&args).unwrap();
+    assert!(r.text.contains("alpha"));
+}
+
+#[test]
+fn cached_slice_honors_scope_and_include() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir(root.join("sub")).unwrap();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    std::fs::write(root.join("sub/b.rs"), "pub fn alpha() {}\n").unwrap();
+    let base = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        ..Default::default()
+    };
+    let _ = core::slice_symbol(&base).unwrap(); // warm cache for both files
+    let mut scoped = base.clone();
+    scoped.scope = Some("sub".to_string());
+    let r = core::slice_symbol(&scoped).unwrap();
+    assert!(r.text.contains("sub/b.rs"));
+    assert!(!r.text.contains("a.rs:1-1"));
+}
+
+#[test]
+fn no_cache_skips_sqlite_cache() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        no_cache: Some(true),
+        ..Default::default()
+    };
+    let r = core::slice_symbol(&args).unwrap();
+    assert!(r.text.contains("alpha"));
+    assert!(
+        !root.join(".treecut").exists(),
+        "no_cache must not create .treecut"
+    );
+}
