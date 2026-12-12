@@ -840,6 +840,13 @@ fn no_cache_field_is_deserializable() {
     let defaulted: core::SliceSymbolArgs =
         serde_json::from_value(serde_json::json!({ "symbol": "alpha" })).unwrap();
     assert_eq!(defaulted.no_cache, None);
+
+    let multi_value = serde_json::json!({ "symbols": ["alpha"], "no_cache": false });
+    let multi: core::SliceSymbolsArgs = serde_json::from_value(multi_value).unwrap();
+    assert_eq!(multi.no_cache, Some(false));
+    let multi_defaulted: core::SliceSymbolsArgs =
+        serde_json::from_value(serde_json::json!({ "symbols": ["alpha"] })).unwrap();
+    assert_eq!(multi_defaulted.no_cache, None);
 }
 
 #[test]
