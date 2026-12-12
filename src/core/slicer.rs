@@ -1,13 +1,26 @@
+use crate::core::cache::{Cache, CacheEntry, mtime_ns};
 use crate::core::models::{
-    ParsedFile, ReadNodeArgs, SliceStats, SliceSymbolArgs, SliceSymbolsArgs, SymbolInfo,
-    ToolOutput, TraversalDirection,
+    ImportAlias, ParsedFile, ReadNodeArgs, SliceStats, SliceSymbolArgs, SliceSymbolsArgs,
+    SymbolInfo, ToolOutput, TraversalDirection,
 };
-use crate::core::parser::{lang_for, parse_file_with_imports};
+use crate::core::parser::{parse_file_with_imports_tree, parse_tree, skeleton_text};
 use crate::core::walker::{language_for, walk_files};
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use tree_sitter::{Node, Parser};
+use tree_sitter::Node;
+
+struct SliceFile {
+    source: String,
+    parsed: ParsedFile,
+    tree: Option<tree_sitter::Tree>,
+}
+
+fn parsed_from_cache(symbols_json: &str, imports_json: &str) -> Option<ParsedFile> {
+    let symbols: Vec<SymbolInfo> = serde_json::from_str(symbols_json).ok()?;
+    let imports: Vec<ImportAlias> = serde_json::from_str(imports_json).ok()?;
+    Some(ParsedFile { symbols, imports })
+}
 
 pub fn slice_symbol(args: &SliceSymbolArgs) -> Result<ToolOutput> {
     slice_symbols_internal(&SliceSymbolsArgs {
@@ -15,6 +28,7 @@ pub fn slice_symbol(args: &SliceSymbolArgs) -> Result<ToolOutput> {
         symbols: vec![args.symbol.clone()],
         context_lines: args.context_lines,
         max_chars: args.max_chars,
+        no_cache: args.no_cache,
         stats: args.stats,
         depth: args.depth,
         direction: args.direction,
@@ -36,6 +50,11 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
     let track_stats = args.stats.unwrap_or(false);
     let max_depth = args.depth.unwrap_or(1).clamp(1, 4);
     let direction = args.direction.unwrap_or_default();
+    let cache = if args.no_cache.unwrap_or(false) {
+        None
+    } else {
+        Cache::open(root_path).ok()
+    };
 
     // Stats tracking
     let mut total_files_scanned: usize = 0;
@@ -64,7 +83,7 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
         .collect();
 
     // Phase 1: Collect all parsed files and build symbol index
-    let mut file_cache: HashMap<String, (String, ParsedFile)> = HashMap::new();
+    let mut file_cache: HashMap<String, SliceFile> = HashMap::new();
     let mut symbol_index: HashMap<String, Vec<SymbolInfo>> = HashMap::new(); // symbol_name -> list of SymbolInfo (across files)
 
     for p in walk_files(root_path) {
@@ -84,7 +103,7 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
             continue; // exclude if matches include pattern (treat as exclude)
         }
 
-        let _lang = match language_for(&p) {
+        let lang = match language_for(&p) {
             Some(l) => l,
             None => continue,
         };
@@ -98,12 +117,41 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
             total_full_bytes += source.len();
         }
 
-        let parsed = parse_file_with_imports(&p, &source);
         let rel = p
             .strip_prefix(root_path)
             .unwrap_or(&p)
             .to_string_lossy()
             .to_string();
+        let mtime = mtime_ns(&p);
+        let byte_len = source.len() as i64;
+
+        let cached = cache
+            .as_ref()
+            .and_then(|c| c.get(&rel, mtime, byte_len))
+            .and_then(|(_, symbols_json, imports_json)| {
+                parsed_from_cache(&symbols_json, &imports_json)
+            });
+
+        let (parsed, tree) = if let Some(parsed) = cached {
+            (parsed, None)
+        } else {
+            let (parsed, tree) = parse_file_with_imports_tree(&p, &source);
+            if let Some(c) = cache.as_ref() {
+                let skeleton = skeleton_text(&p, &source, &parsed.symbols);
+                let symbols_json = serde_json::to_string(&parsed.symbols).unwrap_or_default();
+                let imports_json = serde_json::to_string(&parsed.imports).unwrap_or_default();
+                let _ = c.put(&CacheEntry {
+                    rel: rel.clone(),
+                    mtime_ns: mtime,
+                    byte_len,
+                    language: lang.to_string(),
+                    skeleton,
+                    symbols_json,
+                    imports_json,
+                });
+            }
+            (parsed, tree)
+        };
 
         // Build symbol index
         for sym in &parsed.symbols {
@@ -113,7 +161,14 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
                 .push(sym.clone());
         }
 
-        file_cache.insert(rel, (source, parsed));
+        file_cache.insert(
+            rel,
+            SliceFile {
+                source,
+                parsed,
+                tree,
+            },
+        );
     }
 
     // Phase 2: BFS traversal to find all symbols within depth
@@ -231,8 +286,8 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
                     break;
                 }
 
-                let (source, _) = match file_cache.get(&file) {
-                    Some(v) => v,
+                let source = match file_cache.get(&file) {
+                    Some(sf) => &sf.source,
                     None => continue,
                 };
 
@@ -283,7 +338,8 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
         let mut file_to_symbol_locals: HashMap<String, HashMap<String, Vec<String>>> =
             HashMap::new();
 
-        for (file, (_source, parsed)) in &file_cache {
+        for (file, sf) in &file_cache {
+            let parsed = &sf.parsed;
             let mut symbol_to_locals: HashMap<String, Vec<String>> = HashMap::new();
             for sym_name in &initial_symbols {
                 let mut local_names = vec![sym_name.clone()];
@@ -300,29 +356,29 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
         // Print header for call sites section
         out.push_str("\n=== [Call Sites] ===\n");
 
+        // Ensure a tree is available for every file in this call (reuse the
+        // Phase-1 tree on a cache miss, parse once on a cache hit).
+        for (f, sf) in file_cache.iter_mut() {
+            if sf.tree.is_none() {
+                sf.tree = parse_tree(Path::new(f), &sf.source);
+            }
+        }
+
         // Process each file once, finding call sites for all symbols
-        for (file, (source, parsed)) in &file_cache {
+        for (file, sf) in &file_cache {
             if out.len() >= max_chars {
                 break;
             }
 
+            let source = &sf.source;
+            let parsed = &sf.parsed;
             let symbol_to_locals = match file_to_symbol_locals.get(file) {
                 Some(m) => m,
                 None => continue,
             };
 
-            // Re-parse to get tree for identifier references
-            let Some(lang_str) = language_for(Path::new(file)) else {
-                continue;
-            };
-            let Some(ts_lang) = lang_for(lang_str) else {
-                continue;
-            };
-            let mut parser = Parser::new();
-            if parser.set_language(&ts_lang).is_err() {
-                continue;
-            }
-            let Some(tree) = parser.parse(source, None) else {
+            // Reuse the Phase-1 tree (filled by the prepass above).
+            let Some(tree) = sf.tree.as_ref() else {
                 continue;
             };
 

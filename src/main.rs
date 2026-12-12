@@ -37,6 +37,8 @@ enum Commands {
         #[arg(long)]
         stats: bool,
         #[arg(long)]
+        no_cache: bool,
+        #[arg(long)]
         depth: Option<usize>,
         #[arg(long, value_enum)]
         direction: Option<TraversalDirection>,
@@ -142,12 +144,14 @@ async fn main() {
             max_chars,
             context_lines,
             stats,
+            no_cache,
             depth,
             direction,
             scope,
             include,
         } => {
             let direction = direction.map(Into::into);
+            let no_cache = if no_cache { Some(true) } else { None };
             let include = if include.is_empty() {
                 None
             } else {
@@ -159,6 +163,7 @@ async fn main() {
                     symbol: symbols[0].clone(),
                     max_chars,
                     context_lines,
+                    no_cache,
                     stats: Some(stats),
                     depth,
                     direction,
@@ -176,6 +181,7 @@ async fn main() {
                     symbols,
                     max_chars,
                     context_lines,
+                    no_cache,
                     stats: Some(stats),
                     depth,
                     direction,
