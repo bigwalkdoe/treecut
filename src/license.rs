@@ -4,7 +4,7 @@
 //! `DEVTOOLS_LICENSE_KEY` against `LICENSE_SERVER` before the CLI runs. Open
 //! source and source builds are unaffected.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
