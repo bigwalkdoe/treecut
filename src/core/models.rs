@@ -55,6 +55,8 @@ pub struct SliceSymbolArgs {
     #[serde(default)]
     pub max_chars: Option<usize>,
     #[serde(default)]
+    pub no_cache: Option<bool>,
+    #[serde(default)]
     pub stats: Option<bool>,
     #[serde(default)]
     pub depth: Option<usize>,
@@ -76,6 +78,8 @@ pub struct SliceSymbolsArgs {
     pub context_lines: Option<usize>,
     #[serde(default)]
     pub max_chars: Option<usize>,
+    #[serde(default)]
+    pub no_cache: Option<bool>,
     #[serde(default)]
     pub stats: Option<bool>,
     #[serde(default)]

@@ -831,3 +831,13 @@ fn parse_helpers_handle_unknown_extension() {
     assert!(parsed.symbols.is_empty());
     assert!(tree.is_none());
 }
+
+#[test]
+fn no_cache_field_is_deserializable() {
+    let value = serde_json::json!({ "symbol": "alpha", "no_cache": true });
+    let args: core::SliceSymbolArgs = serde_json::from_value(value).unwrap();
+    assert_eq!(args.no_cache, Some(true));
+    let defaulted: core::SliceSymbolArgs =
+        serde_json::from_value(serde_json::json!({ "symbol": "alpha" })).unwrap();
+    assert_eq!(defaulted.no_cache, None);
+}

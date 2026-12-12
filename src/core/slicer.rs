@@ -15,6 +15,7 @@ pub fn slice_symbol(args: &SliceSymbolArgs) -> Result<ToolOutput> {
         symbols: vec![args.symbol.clone()],
         context_lines: args.context_lines,
         max_chars: args.max_chars,
+        no_cache: args.no_cache,
         stats: args.stats,
         depth: args.depth,
         direction: args.direction,

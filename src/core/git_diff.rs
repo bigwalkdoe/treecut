@@ -115,6 +115,7 @@ pub fn slice_changed_symbols(args: &SliceChangedArgs) -> Result<ToolOutput> {
             symbols: vec![sym.clone()],
             context_lines: Some(2),
             max_chars: Some(max_chars),
+            no_cache: None,
             stats: Some(track_stats),
             depth: args.depth,
             direction,
