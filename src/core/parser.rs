@@ -1,6 +1,6 @@
 use crate::core::models::{ImportAlias, ParsedFile, SymbolInfo};
 use std::path::Path;
-use tree_sitter::{Language, Node, Parser};
+use tree_sitter::{Language, Node, Parser, Tree};
 
 pub fn lang_for(language: &str) -> Option<Language> {
     match language {
@@ -125,22 +125,21 @@ pub fn parse_file(path: &Path, source: &str) -> Vec<SymbolInfo> {
     parsed.symbols
 }
 
-pub fn parse_file_with_imports(path: &Path, source: &str) -> ParsedFile {
+pub fn parse_tree(path: &Path, source: &str) -> Option<Tree> {
+    let language = crate::core::walker::language_for(path)?;
+    let ts_lang = lang_for(language)?;
+    let mut parser = Parser::new();
+    parser.set_language(&ts_lang).ok()?;
+    parser.parse(source, None)
+}
+
+pub fn parse_file_with_imports_tree(path: &Path, source: &str) -> (ParsedFile, Option<Tree>) {
+    let Some(tree) = parse_tree(path, source) else {
+        return (ParsedFile::default(), None);
+    };
     let language = match crate::core::walker::language_for(path) {
         Some(l) => l,
-        None => return ParsedFile::default(),
-    };
-    let ts_lang = match lang_for(language) {
-        Some(l) => l,
-        None => return ParsedFile::default(),
-    };
-    let mut parser = Parser::new();
-    if parser.set_language(&ts_lang).is_err() {
-        return ParsedFile::default();
-    }
-    let tree = match parser.parse(source, None) {
-        Some(t) => t,
-        None => return ParsedFile::default(),
+        None => return (ParsedFile::default(), None),
     };
     let sym_kinds = symbol_node_kinds(language);
     let imp_kinds = import_node_kinds(language);
@@ -155,7 +154,11 @@ pub fn parse_file_with_imports(path: &Path, source: &str) -> ParsedFile {
         imp_kinds,
         &mut imports,
     );
-    ParsedFile { symbols, imports }
+    (ParsedFile { symbols, imports }, Some(tree))
+}
+
+pub fn parse_file_with_imports(path: &Path, source: &str) -> ParsedFile {
+    parse_file_with_imports_tree(path, source).0
 }
 
 fn collect_symbols(
