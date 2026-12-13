@@ -1,53 +1,75 @@
-# VHS Tape Script for treecut demo
-# Run with: vhs demo.tape
+# treecut demo — high-quality README video
+# Render: vhs demo.tape
 
 Output assets/demo.gif
+Output assets/demo.mp4
 
-# Terminal Window & Theme Styling
 Set Shell "bash"
-Set FontSize 15
-Set Width 1150
-Set Height 680
-Set Padding 24
+Set FontSize 20
+Set Width 1600
+Set Height 1000
+Set Padding 28
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 40ms
+Set TypingSpeed 28ms
 Set PlaybackSpeed 1.0
+Set Framerate 30
+Set CursorBlink false
 
-# Ensure assets directory exists and warm up silently
+Env PATH "/home/deon/dev/github/treecut/target/debug:/home/deon/go/bin:/home/deon/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+
 Hide
-Type "mkdir -p assets"
+Type "mkdir -p assets && clear"
 Enter
-Sleep 200ms
-Type "clear"
-Enter
+Sleep 500ms
 Show
 
-# 1. Compressed Repository Skeleton
-Type "# 1. Generate a compressed, token-budgeted repo skeleton"
+Type "# treecut — AST + call-graph context slicing for AI coding agents"
 Enter
-Sleep 400ms
-Type "treecut map --depth 2 --max-chars 1400"
+Sleep 700ms
+Type "# Give your LLM only the code it needs (not whole files)."
 Enter
-Sleep 2.5s
+Sleep 1200ms
 
-# 2. Surgical Symbol + Caller Slicing
 Type "clear"
 Enter
-Sleep 200ms
-Type "# 2. Slice a symbol's definition + every cross-file call site"
+Sleep 250ms
+Type "# 1) Compressed repo skeleton (signatures, no bodies) + token stats"
 Enter
-Sleep 400ms
-Type "treecut slice slice_symbol --max-chars 1800"
+Sleep 350ms
+Type "treecut map --depth 2 --max-chars 1200 --stats"
 Enter
-Sleep 3s
+Sleep 4s
 
-# 3. Git-Diff Blast Radius
 Type "clear"
 Enter
-Sleep 200ms
-Type "# 3. Extract modified AST symbols in Git diff + impacted callers"
+Sleep 250ms
+Type "# 2) Slice one symbol: definition + cross-file callers"
 Enter
-Sleep 400ms
-Type "treecut diff-slice --max-chars 1800"
+Sleep 350ms
+Type "treecut slice read_node --max-chars 1400 --stats"
 Enter
-Sleep 3.5s
+Sleep 4s
+
+Type "clear"
+Enter
+Sleep 250ms
+Type "# 3) Transitive call graph (depth 2, both directions)"
+Enter
+Sleep 350ms
+Type "treecut slice slice_symbol --depth 2 --direction both --max-chars 1400 --stats"
+Enter
+Sleep 4.5s
+
+Type "clear"
+Enter
+Sleep 250ms
+Type "# 4) Git-diff blast radius: changed symbols + impacted callers"
+Enter
+Sleep 350ms
+Type "treecut diff-slice --base HEAD~1 --max-chars 1400 --stats"
+Enter
+Sleep 5s
+
+Type "# Local-first. 12 languages. SQLite-cached. MCP + CLI."
+Enter
+Sleep 2s

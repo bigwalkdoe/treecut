@@ -25,7 +25,9 @@ MCP Registry: `mcp-name: io.github.bigwalkdoe/treecut`
 </div>
 
 <div align="center">
-  <img src="assets/demo.gif" alt="treecut CLI & AST slicing demo" width="850" />
+  <img src="assets/demo.gif" alt="treecut demo — compressed repo maps, symbol slicing, transitive call graphs, and git-diff blast radius" width="960" />
+  <br/>
+  <sub>High-resolution demo: AST slicing, call-graph traversal, and git-diff blast radius in one local binary.</sub>
 </div>
 
 ---
