@@ -1,7 +1,7 @@
 use crate::core::cache::{Cache, CacheEntry};
 use crate::core::models::{RepoSkeletonArgs, SliceStats, ToolOutput};
 use crate::core::parser::{parse_file_with_imports, skeleton_text};
-use crate::core::walker::{language_for, walk_files};
+use crate::core::walker::{language_for, normalize_rel_path, walk_files};
 use anyhow::Result;
 use serde_json;
 use std::path::Path;
@@ -48,7 +48,7 @@ pub fn repo_skeleton(args: &RepoSkeletonArgs) -> Result<ToolOutput> {
             // Apply include filter (exclude patterns)
             if let Some(ref filter) = include_filter
                 && let Ok(rel) = p.strip_prefix(root_path)
-                && filter.is_match(rel.to_string_lossy().as_ref())
+                && filter.is_match(normalize_rel_path(rel))
             {
                 return false; // exclude if matches include pattern
             }
@@ -60,11 +60,7 @@ pub fn repo_skeleton(args: &RepoSkeletonArgs) -> Result<ToolOutput> {
         .collect();
     let rels: Vec<String> = files
         .iter()
-        .filter_map(|p| {
-            p.strip_prefix(root_path)
-                .ok()
-                .map(|r| r.to_string_lossy().to_string())
-        })
+        .filter_map(|p| p.strip_prefix(root_path).ok().map(normalize_rel_path))
         .collect();
     if let Some(c) = &cache {
         let _ = c.prune(&rels);
@@ -88,15 +84,12 @@ pub fn repo_skeleton(args: &RepoSkeletonArgs) -> Result<ToolOutput> {
                 total_files_scanned += 1;
                 total_full_bytes += source.len();
             }
-            let rel = p
-                .strip_prefix(root_path)
-                .unwrap_or(p)
-                .to_string_lossy()
-                .to_string();
+            let rel = normalize_rel_path(p.strip_prefix(root_path).unwrap_or(p));
             let mtime = crate::core::cache::mtime_ns(p);
             let byte_len = source.len() as i64;
+            let content_hash = crate::core::cache::content_hash(source.as_bytes());
             let skel = if let Some(c) = &cache {
-                if let Some((s, _, _)) = c.get(&rel, mtime, byte_len) {
+                if let Some((s, _, _)) = c.get(&rel, mtime, byte_len, &content_hash) {
                     s
                 } else {
                     let parsed = parse_file_with_imports(p, &source);
@@ -107,6 +100,7 @@ pub fn repo_skeleton(args: &RepoSkeletonArgs) -> Result<ToolOutput> {
                         rel: rel.clone(),
                         mtime_ns: mtime,
                         byte_len,
+                        content_hash: content_hash.clone(),
                         language: lang.to_string(),
                         skeleton: s.clone(),
                         symbols_json: j,
@@ -130,10 +124,7 @@ pub fn repo_skeleton(args: &RepoSkeletonArgs) -> Result<ToolOutput> {
         }
     }
     let mut text = entries.join("\n");
-    if text.len() > max_chars {
-        text.truncate(max_chars);
-        text.push_str("\n...[truncated]");
-    }
+    crate::core::walker::truncate_to_char_budget(&mut text, max_chars);
 
     let stats = if track_stats {
         let full = total_full_bytes.max(1);

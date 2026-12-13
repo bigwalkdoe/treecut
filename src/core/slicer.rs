@@ -4,7 +4,7 @@ use crate::core::models::{
     SymbolInfo, ToolOutput, TraversalDirection,
 };
 use crate::core::parser::{parse_file_with_imports_tree, parse_tree, skeleton_text};
-use crate::core::walker::{language_for, walk_files};
+use crate::core::walker::{language_for, normalize_rel_path, walk_files};
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -98,7 +98,7 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
         // Apply include filter (exclude patterns)
         if let Some(ref filter) = include_filter
             && let Ok(rel) = p.strip_prefix(root_path)
-            && filter.is_match(rel.to_string_lossy().as_ref())
+            && filter.is_match(normalize_rel_path(rel))
         {
             continue; // exclude if matches include pattern (treat as exclude)
         }
@@ -117,17 +117,14 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
             total_full_bytes += source.len();
         }
 
-        let rel = p
-            .strip_prefix(root_path)
-            .unwrap_or(&p)
-            .to_string_lossy()
-            .to_string();
+        let rel = normalize_rel_path(p.strip_prefix(root_path).unwrap_or(&p));
         let mtime = mtime_ns(&p);
         let byte_len = source.len() as i64;
+        let content_hash = crate::core::cache::content_hash(source.as_bytes());
 
         let cached = cache
             .as_ref()
-            .and_then(|c| c.get(&rel, mtime, byte_len))
+            .and_then(|c| c.get(&rel, mtime, byte_len, &content_hash))
             .and_then(|(_, symbols_json, imports_json)| {
                 parsed_from_cache(&symbols_json, &imports_json)
             });
@@ -144,6 +141,7 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
                     rel: rel.clone(),
                     mtime_ns: mtime,
                     byte_len,
+                    content_hash: content_hash.clone(),
                     language: lang.to_string(),
                     skeleton,
                     symbols_json,
@@ -440,10 +438,7 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
         }
     }
 
-    if out.len() > max_chars {
-        out.truncate(max_chars);
-        out.push_str("\n...[truncated]");
-    }
+    crate::core::walker::truncate_to_char_budget(&mut out, max_chars);
 
     let stats = if track_stats {
         let full = total_full_bytes.max(1);
@@ -533,11 +528,60 @@ fn is_in_import_declaration(node: &Node) -> bool {
 }
 
 pub fn read_node(args: &ReadNodeArgs) -> Result<ToolOutput> {
-    let path = Path::new(&args.path);
-    let source = std::fs::read_to_string(path)?;
+    const MAX_FILE_BYTES: u64 = 1_048_576; // 1 MiB
+    const MAX_LINE_SPAN: usize = 2_000;
+
+    let root_raw = args.root.clone().unwrap_or_else(|| ".".to_string());
+    let root = std::fs::canonicalize(&root_raw)
+        .map_err(|e| anyhow::anyhow!("failed to resolve workspace root '{}': {}", root_raw, e))?;
+
+    let requested = Path::new(&args.path);
+    let joined = if requested.is_absolute() {
+        requested.to_path_buf()
+    } else {
+        root.join(requested)
+    };
+    let target = std::fs::canonicalize(&joined)
+        .map_err(|e| anyhow::anyhow!("failed to resolve path '{}': {}", args.path, e))?;
+
+    if !target.starts_with(&root) {
+        anyhow::bail!(
+            "path '{}' is outside the authorized workspace root",
+            args.path
+        );
+    }
+
+    let meta = std::fs::metadata(&target)?;
+    if !meta.is_file() {
+        anyhow::bail!("path '{}' is not a regular file", args.path);
+    }
+    if meta.len() > MAX_FILE_BYTES {
+        anyhow::bail!(
+            "file '{}' is too large ({} bytes, max {} bytes)",
+            args.path,
+            meta.len(),
+            MAX_FILE_BYTES
+        );
+    }
+
+    let source = std::fs::read_to_string(&target)?;
     let lines: Vec<&str> = source.lines().collect();
+    if lines.is_empty() {
+        return Ok(ToolOutput {
+            text: String::new(),
+            stats: None,
+        });
+    }
     let start = args.start_line.max(1).min(lines.len());
-    let end = args.end_line.min(lines.len());
+    let end = args.end_line.max(start).min(lines.len());
+    let span = end.saturating_sub(start) + 1;
+    if span > MAX_LINE_SPAN {
+        anyhow::bail!(
+            "requested range is too large ({} lines, max {} lines)",
+            span,
+            MAX_LINE_SPAN
+        );
+    }
     let mut out = String::new();
     for i in start..=end {
         out.push_str(&format!("{:>4}: {}\n", i, lines[i - 1]));

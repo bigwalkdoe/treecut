@@ -330,9 +330,18 @@ jobs:
       - host
     if: ${{ needs.plan.outputs.publishing == 'true' }}
     runs-on: "ubuntu-22.04"
+    permissions:
+      contents: read
     env:
       CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
     steps:
+      - name: Verify crates.io credentials
+        run: |
+          if [ -z "${CARGO_REGISTRY_TOKEN:-}" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN is missing. Configure a crates.io publish token in repository secrets before releasing."
+            exit 1
+          fi
+          echo "CARGO_REGISTRY_TOKEN is configured."
       - uses: actions/checkout@v6
         with:
           persist-credentials: false

@@ -120,6 +120,7 @@ fn execute_tool(name: &str, args: &Value, default_root: &str) -> String {
                 path: p,
                 start_line: s,
                 end_line: e,
+                root: Some(root),
             };
             core::read_node(&a).map(|r| r.text).unwrap_or_default()
         }

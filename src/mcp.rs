@@ -30,7 +30,7 @@ pub async fn run() {
                 {"name":"slice_symbol","description":"Extract a symbol definition and cross-file call sites/call graph context.","inputSchema":{"type":"object","required":["symbol"],"properties":{"symbol":{"type":"string","description":"Symbol name to slice"},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"no_cache":{"type":"boolean","description":"Disable SQLite parse cache"},"stats":{"type":"boolean"},"depth":{"type":"integer","description":"Traversal depth 1-4"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude (alias: exclude)"},"exclude":{"type":"array","items":{"type":"string"},"description":"Alias for include (glob patterns to exclude)"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
                 {"name":"slice_symbols","description":"Slice multiple symbols in one call with deduplicated overlapping context.","inputSchema":{"type":"object","required":["symbols"],"properties":{"symbols":{"type":"array","items":{"type":"string"}},"root":{"type":"string"},"context_lines":{"type":"integer"},"max_chars":{"type":"integer"},"no_cache":{"type":"boolean","description":"Disable SQLite parse cache"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude (alias: exclude)"},"exclude":{"type":"array","items":{"type":"string"},"description":"Alias for include (glob patterns to exclude)"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
                 {"name":"slice_changed_symbols","description":"Slice symbols changed in git diff and optionally include callers.","inputSchema":{"type":"object","properties":{"root":{"type":"string"},"base_ref":{"type":"string","description":"Git base ref to diff against"},"include_callers":{"type":"boolean"},"max_chars":{"type":"integer"},"stats":{"type":"boolean"},"depth":{"type":"integer"},"direction":{"type":"string","enum":["callers","callees","both"]},"scope":{"type":"string"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude (alias: exclude)"},"exclude":{"type":"array","items":{"type":"string"},"description":"Alias for include (glob patterns to exclude)"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
-                {"name":"read_node","description":"Read a precise line range from a file.","inputSchema":{"type":"object","required":["path","start_line","end_line"],"properties":{"path":{"type":"string"},"start_line":{"type":"integer"},"end_line":{"type":"integer"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}}
+                {"name":"read_node","description":"Read a precise line range from a file within an authorized workspace root.","inputSchema":{"type":"object","required":["path","start_line","end_line"],"properties":{"path":{"type":"string"},"start_line":{"type":"integer"},"end_line":{"type":"integer"},"root":{"type":"string","description":"Authorized workspace root (defaults to cwd). Reads outside this root are rejected."}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}}
             ]}})
         } else if method == "tools/call" {
             let tool_name = req
@@ -262,6 +262,10 @@ pub async fn run() {
                     let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
                     let start_line = args.get("start_line").and_then(|v| v.as_u64());
                     let end_line = args.get("end_line").and_then(|v| v.as_u64());
+                    let root = args
+                        .get("root")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string());
                     if path.is_empty() {
                         ("missing required argument: path".to_string(), None, true)
                     } else if let Some(start_line) = start_line {
@@ -270,6 +274,7 @@ pub async fn run() {
                                 path: path.to_string(),
                                 start_line: start_line as usize,
                                 end_line: end_line as usize,
+                                root,
                             };
                             match core::read_node(&a) {
                                 Ok(r) => {

@@ -1,4 +1,5 @@
 use crate::core::models::{ImportAlias, ParsedFile, SymbolInfo};
+use crate::core::walker::normalize_rel_path;
 use std::path::Path;
 use tree_sitter::{Language, Node, Parser, Tree};
 
@@ -184,7 +185,7 @@ fn collect_symbols(
         out.push(SymbolInfo {
             name,
             kind: node.kind().to_string(),
-            file: path.to_string_lossy().to_string(),
+            file: normalize_rel_path(path),
             start_line: node.start_position().row + 1,
             end_line: node.end_position().row + 1,
             enclosing_symbol,

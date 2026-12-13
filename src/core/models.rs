@@ -121,6 +121,8 @@ pub struct ReadNodeArgs {
     pub path: String,
     pub start_line: usize,
     pub end_line: usize,
+    #[serde(default)]
+    pub root: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Default)]
