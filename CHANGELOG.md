@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-13
+
+### Fixed
+- MCP-only builds no longer require `reqwest`; `license` is gated behind the `cli` feature and CI runs the Docker MCP build command.
+- Repository-relative paths are normalized to forward slashes across cache keys/output/filter matching (Windows-safe).
+- `read_node` now enforces an authorized workspace root (canonicalized, no traversal/symlink escape) with file/range limits.
+- Cache invalidation now uses a content hash plus schema version checks (same-size/mtime-collision safe).
+- License validation uses HTTPS POST JSON body with bounded timeout/redirect/status/response guards (no key in URL).
+- Output truncation is UTF-8 char-boundary safe and preserves the truncation marker within budget when possible.
+
+### Changed
+- Release workflow adds a crates.io token preflight check (no secret leakage) before publish.
+
 ## [0.4.6] - 2026-12-05
 
 ### Changed
