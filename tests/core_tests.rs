@@ -1072,3 +1072,198 @@ fn callers_output_matches_uncached_with_alias_fixtures() {
         "tree reuse must preserve alias-aware call sites"
     );
 }
+
+#[test]
+fn read_node_rejects_absolute_path_outside_workspace() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("inside.txt"), "hello\n").unwrap();
+    let outside = tempdir().unwrap();
+    let outside_file = outside.path().join("secret.txt");
+    std::fs::write(&outside_file, "secret\n").unwrap();
+    let args = core::ReadNodeArgs {
+        path: outside_file.to_string_lossy().to_string(),
+        start_line: 1,
+        end_line: 1,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    let err = core::read_node(&args).unwrap_err().to_string();
+    assert!(
+        err.contains("outside the authorized workspace root"),
+        "{err}"
+    );
+}
+
+#[test]
+fn read_node_rejects_parent_traversal() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("ws");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("inside.txt"), "hello\n").unwrap();
+    let args = core::ReadNodeArgs {
+        path: "../inside.txt".to_string(),
+        start_line: 1,
+        end_line: 1,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    // either resolves outside root or fails to resolve; both are rejects
+    let res = core::read_node(&args);
+    assert!(res.is_err(), "parent traversal must be rejected");
+}
+
+#[test]
+fn read_node_allows_valid_in_workspace_read() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("inside.txt"), "line1\nline2\nline3\n").unwrap();
+    let args = core::ReadNodeArgs {
+        path: "inside.txt".to_string(),
+        start_line: 2,
+        end_line: 3,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    let out = core::read_node(&args).unwrap();
+    assert!(out.text.contains("line2"));
+    assert!(out.text.contains("line3"));
+    assert!(!out.text.contains("line1"));
+}
+
+#[test]
+fn read_node_rejects_nonexistent_path() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let args = core::ReadNodeArgs {
+        path: "nope.txt".to_string(),
+        start_line: 1,
+        end_line: 1,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    assert!(core::read_node(&args).is_err());
+}
+
+#[test]
+fn read_node_rejects_oversized_file() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let big = "a".repeat(1_048_577);
+    std::fs::write(root.join("big.txt"), big).unwrap();
+    let args = core::ReadNodeArgs {
+        path: "big.txt".to_string(),
+        start_line: 1,
+        end_line: 1,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    let err = core::read_node(&args).unwrap_err().to_string();
+    assert!(err.contains("too large"), "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn read_node_rejects_symlink_escape() {
+    use std::os::unix::fs::symlink;
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("ws");
+    std::fs::create_dir_all(&root).unwrap();
+    let outside = tempdir().unwrap();
+    let secret = outside.path().join("secret.txt");
+    std::fs::write(&secret, "secret\n").unwrap();
+    symlink(&secret, root.join("leak.txt")).unwrap();
+    let args = core::ReadNodeArgs {
+        path: "leak.txt".to_string(),
+        start_line: 1,
+        end_line: 1,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    let err = core::read_node(&args).unwrap_err().to_string();
+    assert!(
+        err.contains("outside the authorized workspace root"),
+        "{err}"
+    );
+}
+
+#[test]
+fn read_node_rejects_oversized_line_range() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let content: String = (1..=3000).map(|i| format!("line{i}\n")).collect();
+    std::fs::write(root.join("many.txt"), content).unwrap();
+    let args = core::ReadNodeArgs {
+        path: "many.txt".to_string(),
+        start_line: 1,
+        end_line: 3000,
+        root: Some(root.to_string_lossy().to_string()),
+    };
+    let err = core::read_node(&args).unwrap_err().to_string();
+    assert!(err.contains("too large"), "{err}");
+}
+
+#[test]
+fn truncate_to_char_budget_is_utf8_safe() {
+    let mut s = "hello 🙂🙂🙂 world and more text".to_string(); // emojis are multibyte
+    core::walker::truncate_to_char_budget(&mut s, 20);
+    assert!(s.is_char_boundary(s.len()));
+    assert!(s.contains("...[truncated]"));
+    assert!(s.chars().count() <= 20);
+}
+
+#[test]
+fn truncate_to_char_budget_handles_cjk_and_accents() {
+    let mut s = "áéíóú漢字かなカナ🙂more text here".to_string();
+    core::walker::truncate_to_char_budget(&mut s, 20);
+    assert!(s.is_char_boundary(s.len()));
+    assert!(s.contains("...[truncated]"));
+    assert!(s.chars().count() <= 20);
+
+    let mut s2 = "café naïve résumé 東京 and more".to_string();
+    core::walker::truncate_to_char_budget(&mut s2, 22);
+    assert!(s2.is_char_boundary(s2.len()));
+    assert!(s2.ends_with("...[truncated]"));
+    assert!(s2.chars().count() <= 22);
+}
+
+#[test]
+fn slice_symbol_truncation_does_not_panic_on_multibyte() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    // create content with multibyte chars
+    let body = "pub fn alpha() {\n    let msg = \"こんにちは世界🙂🙂🙂\";\n    println!(\"{}\", msg);\n}\n";
+    std::fs::write(root.join("a.rs"), body).unwrap();
+    let args = core::SliceSymbolArgs {
+        root: Some(root.to_str().unwrap().to_string()),
+        symbol: "alpha".to_string(),
+        max_chars: Some(30),
+        ..Default::default()
+    };
+    let r = core::slice_symbol(&args).unwrap();
+    assert!(r.text.contains("...[truncated]"));
+}
+
+#[test]
+fn cache_invalidates_same_size_content_change() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let cache = core::cache::Cache::open(root).unwrap();
+    let entry = core::cache::CacheEntry {
+        rel: "a.rs".to_string(),
+        mtime_ns: 123,
+        byte_len: 10,
+        content_hash: core::cache::content_hash(b"aaaaaaaaaa"),
+        language: "rust".to_string(),
+        skeleton: "skel".to_string(),
+        symbols_json: "[]".to_string(),
+        imports_json: "[]".to_string(),
+    };
+    cache.put(&entry).unwrap();
+    // same mtime+size but different content hash => miss
+    let miss = cache.get("a.rs", 123, 10, &core::cache::content_hash(b"bbbbbbbbbb"));
+    assert!(miss.is_none());
+    // unchanged => hit
+    let hit = cache.get("a.rs", 123, 10, &core::cache::content_hash(b"aaaaaaaaaa"));
+    assert!(hit.is_some());
+}
+
+#[test]
+fn normalize_rel_path_uses_forward_slashes() {
+    let p = std::path::Path::new("sub\\nested\\file.rs");
+    assert_eq!(core::walker::normalize_rel_path(p), "sub/nested/file.rs");
+}

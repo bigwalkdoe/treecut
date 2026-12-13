@@ -104,6 +104,7 @@ async fn main() {
         .with_writer(std::io::stderr)
         .with_ansi(false)
         .try_init();
+    #[cfg(feature = "cli")]
     if let Err(e) = treecut::license::check().await {
         eprintln!("license error: {e}");
         std::process::exit(1);
