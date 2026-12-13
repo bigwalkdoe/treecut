@@ -2,27 +2,44 @@
 
 # `treecut`
 
-**Precision AST & Call-Graph Context Slicing for AI Coding Agents**
+**Local-First AST, Call-Graph & Git-Diff Context Slicing for AI Coding Agents**
 
 [![Crates.io](https://img.shields.io/crates/v/treecut.svg)](https://crates.io/crates/treecut)
+[![docs.rs](https://docs.rs/treecut/badge.svg)](https://docs.rs/treecut)
+[![CI](https://github.com/bigwalkdoe/treecut/actions/workflows/ci.yml/badge.svg)](https://github.com/bigwalkdoe/treecut/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![Built With Rust](https://img.shields.io/badge/built_with-Rust-CE422B.svg)](https://rust-lang.org)
 [![Tree-sitter](https://img.shields.io/badge/tree--sitter-12_languages-2ea44f.svg)](https://tree-sitter.github.io)
 [![MCP Compatible](https://img.shields.io/badge/MCP-compatible-8A2BE2.svg)](https://modelcontextprotocol.io)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-listed-4B5563.svg)](https://registry.modelcontextprotocol.io)
 [![Homebrew](https://img.shields.io/badge/Homebrew-bigwalkdoe%2Ftap-FBB040.svg)](https://github.com/bigwalkdoe/homebrew-tap)
-[![SQLite Cached](https://img.shields.io/badge/cache-SQLite_mtime-003B57.svg)](https://sqlite.org)
 
 [![treecut MCP on mcprush](https://mcprush.com/badge/treecut-mcp/score.svg)](https://mcprush.com/to/treecut-mcp?ref=badge)
 
 Stop dumping 1,500-line files into your LLM's context window.<br/>
-`treecut` parses your codebase in milliseconds and extracts only the exact definitions, callers, and Git-diff blast radius your agent needs.
+`treecut` keeps the exact definitions, callers, callees, and Git-diff blast radius your agent needs, and drops the rest.
 
-[Quickstart](#quickstart) • [MCP Setup](#mcp-server-setup) • [CLI Usage](#cli-usage) • [Architecture](#architecture)
+[Why treecut?](#why-treecut) • [Quickstart](#quickstart) • [MCP Setup](#mcp-server-setup) • [CLI Usage](#cli-usage) • [Architecture](#architecture)
 
 MCP Registry: `mcp-name: io.github.bigwalkdoe/treecut`
 
 </div>
+
+```text
+$ treecut slice read_node --stats
+--- src/core/slicer.rs:535-600 [read_node] ---
+ 535: pub fn read_node(args: &ReadNodeArgs) -> Result<ToolOutput> {
+ ... definition + cross-file callers only ...
+
+=== Slice Statistics ===
+Files matched:       2
+Full files (bytes):  157841
+Sliced output (bytes): 932
+Est. tokens saved:   39227
+Reduction:           99.4%
+```
+
+`--stats` reports size/token savings to `stderr`, so sliced source on `stdout` stays pipe-safe.
 
 <div align="center">
   <img src="assets/demo.gif" alt="treecut demo — compressed repo maps, symbol slicing, transitive call graphs, and git-diff blast radius" width="960" />
@@ -34,19 +51,18 @@ MCP Registry: `mcp-name: io.github.bigwalkdoe/treecut`
 
 ## Why `treecut`?
 
-AI coding agents lose accuracy and burn tokens when forced to `grep` blindly or read entire files just to trace one function. **`treecut`** solves context bloat with a single, zero-config Rust binary:
+AI coding agents lose accuracy and burn tokens when they `grep` blindly or read whole files to trace one symbol. `treecut` is one local Rust binary with two interfaces over the same core: an MCP server for AI hosts and a CLI for terminal pipelines.
 
-* **Surgical Symbol Slicing (`slice_symbol`)**: Extracts a target function, struct, or class definition alongside every cross-file call site and enclosing signature.
-* **Git-Diff Blast Radius (`slice_changed_symbols`)**: Intersects `git diff` hunks with parsed AST spans to isolate modified symbols and automatically pull in their callers.
-* **Compressed Repo Maps (`repo_skeleton`)**: Generates token-budgeted architectural outlines with function bodies stripped out.
-* **Incremental SQLite `mtime` Cache**: Indexes unchanged files in `.treecut/cache.db` so repeated slices across large repositories run in single-digit milliseconds.
-* **12 Languages Out of the Box**: Native `tree-sitter` support for **Rust**, **Python**, **TypeScript / TSX**, **Go**, **Java**, **C / C++**, **JavaScript / JSX**, **C#**, **Ruby**, **PHP**, **Swift**, and **Bash / Shell**.
-* **Import Alias Resolution**: `slice_symbol` and `slice_changed_symbols` resolve aliased imports across files (Rust `use foo as bar`, TypeScript `import { foo as bar }`, Python `from foo import bar as baz`, Go `import bar "foo"`, C# `using Bar = Foo;`) and annotate call sites with `(via alias <name>)`.
-* **Transitive Call-Graph Traversal (`--depth`, `--direction`)**: Walk the call graph up to 4 hops away from any seed symbol. `--direction callers` (default) finds upward callers, `--direction callees` finds downstream callees, `--direction both` expands in both directions. Output is grouped by hop level: `[Hop 0]`, `[Hop 1]`, etc., with safe cycle handling for recursive functions.
-* **Monorepo Workspace Filtering (`--scope`, `--include`/`--exclude`)**: Narrow slicing to a sub-directory (`--scope path/to/workspace`) while sharing the root `.treecut/cache.db`, and exclude patterns via glob (`--include "*_test.rs"` or `--exclude "*.spec.ts"`).
-* **Multi-Symbol Batch Slicing (`slice_symbols`)**: Trace multiple functions, structs, or classes in a **single MCP tool call** or CLI invocation (`treecut slice SymbolA SymbolB SymbolC`). Automatically merges overlapping line spans when multiple target symbols share callers, eliminating duplicate context blocks.
-* **Token-Savings Telemetry (`--stats`)**: Every slice and skeleton operation calculates exact byte and estimated token savings compared to reading full matched files. Pass `--stats` to `treecut map`, `treecut slice`, or `treecut diff-slice` to print compression metrics to `stderr` without polluting `stdout` pipes.
-* **Dual-Mode Binary**: Runs as a headless `stdio` **MCP Server** inside your editor or as a standalone **Agentic CLI** in your terminal.
+- **Surgical Symbol Slicing (`slice_symbol` / `slice_symbols`)** - Extract a definition plus cross-file call sites/callers (or multiple symbols in one call) with overlapping context deduped.
+- **Git-Diff Blast Radius (`slice_changed_symbols` / `diff-slice`)** - Intersect `git diff` hunks with AST spans to return changed symbols and their impacted callers.
+- **Transitive Call Graph (`--depth`, `--direction`)** - Walk callers/callees/both up to 4 hops with hop-grouped output and safe cycle handling.
+- **Compressed Repo Maps (`repo_skeleton` / `map`)** - Generate token-budgeted skeletons with function bodies stripped out.
+- **Import Alias Resolution** - Resolves aliased imports across files (Rust, TypeScript/JS, Python, Go, C#) and annotates call sites with `(via alias <name>)`.
+- **Monorepo-Safe Scope & Filters (`--scope`, `--include`/`--exclude`)** - Narrow work to a workspace/subdir while sharing the root `.treecut/cache.db`.
+- **Incremental SQLite Cache** - Reuses unchanged parses via `.treecut/cache.db` (mtime/size + content hash/schema validation) for fast repeated slices.
+- **12 Languages, Zero Config** - Native `tree-sitter` support for Rust, Python, TypeScript/TSX, Go, Java, C/C++, JavaScript/JSX, C#, Ruby, PHP, Swift, and Bash/Shell.
+- **Token-Savings Telemetry (`--stats`)** - Reports scanned/matched files, bytes, estimated tokens saved, and reduction to `stderr`.
+- **Built to Pair with logcut** - [`logcut`](https://github.com/bigwalkdoe/logcut) explains what broke at runtime; `treecut` maps the code paths to change. Use them together via [`agentcut`](https://github.com/bigwalkdoe/agentcut).
 
 ---
 
@@ -78,6 +94,10 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/bigwalkdoe/treecut
 brew install bigwalkdoe/tap/treecut
 ```
 
+### Prebuilt releases
+
+Prebuilt archives for Linux, macOS, and Windows are published on [GitHub Releases](https://github.com/bigwalkdoe/treecut/releases) (each with checksums). The shell/PowerShell installers above pull the latest release automatically.
+
 > Homebrew tap: [`bigwalkdoe/homebrew-tap`](https://github.com/bigwalkdoe/homebrew-tap). Future cargo-dist releases can publish formula updates automatically when the release token has write access to the tap repo.
 
 ### Build from Source
@@ -97,18 +117,24 @@ cargo install --path .
 
 ## MCP Server Setup
 
-`treecut mcp` communicates over standard `stdio` JSON-RPC 2.0 with zero background daemons or API keys required.
+`treecut mcp` speaks JSON-RPC 2.0 over `stdio` (no daemons, no API keys). JSON-RPC stays on `stdout`; diagnostics go to `stderr`.
 
-### Quick Setup (`treecut init`)
+### Quick setup (`treecut init`)
 
 ```bash
-treecut init --opencode   # writes opencode.json + .opencode/commands/slice.md
-treecut init --claude     # writes .mcp.json + .claude/commands/slice.md
-treecut init --cursor     # writes .cursor/mcp.json + .cursor/commands/slice.md
-treecut init --all        # sets up all three
+treecut init --all          # or --opencode / --claude / --cursor
 ```
 
-### OpenCode (`opencode.json`)
+| Host | Server config | Slash command |
+| --- | --- | --- |
+| OpenCode | `opencode.json` | `.opencode/commands/slice.md` |
+| Claude Code | `.mcp.json` | `.claude/commands/slice.md` |
+| Cursor | `.cursor/mcp.json` | `.cursor/commands/slice.md` |
+
+<details>
+<summary>Manual config snippets</summary>
+
+#### OpenCode (`opencode.json`)
 
 ```json
 {
@@ -123,7 +149,7 @@ treecut init --all        # sets up all three
 }
 ```
 
-### Claude Code (`~/.claude.json` or `.mcp.json`)
+#### Claude Code (`~/.claude.json` or `.mcp.json`)
 
 ```json
 {
@@ -136,7 +162,7 @@ treecut init --all        # sets up all three
 }
 ```
 
-### Cursor (`.cursor/mcp.json`)
+#### Cursor (`.cursor/mcp.json`)
 
 ```json
 {
@@ -148,6 +174,8 @@ treecut init --all        # sets up all three
   }
 }
 ```
+
+</details>
 
 ### Exposed MCP Tools
 
