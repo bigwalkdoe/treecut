@@ -347,13 +347,24 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Publish to crates.io
-        run: cargo publish
+        run: |
+          set +e
+          out=$(cargo publish 2>&1)
+          status=$?
+          printf '%s\n' "$out"
+          if [ $status -eq 0 ]; then
+            exit 0
+          fi
+          if echo "$out" | grep -qi "already exists"; then
+            echo "crate version already published; continuing."
+            exit 0
+          fi
+          exit $status
 
   publish-mcp-registry:
     needs:
       - plan
       - host
-      - publish-crates-io
     if: ${{ needs.plan.outputs.publishing == 'true' }}
     runs-on: "ubuntu-22.04"
     permissions:
@@ -381,7 +392,8 @@ jobs:
     # use "always() && ..." to allow us to wait for all publish jobs while
     # still allowing individual publish jobs to skip themselves (for prereleases).
     # "host" however must run to completion, no skipping allowed!
-    if: ${{ always() && needs.host.result == 'success' && (needs.publish-homebrew-formula.result == 'skipped' || needs.publish-homebrew-formula.result == 'success') && (needs.publish-crates-io.result == 'skipped' || needs.publish-crates-io.result == 'success') && (needs.publish-mcp-registry.result == 'skipped' || needs.publish-mcp-registry.result == 'success') }}
+    # crates.io publish is non-blocking (may fail when token is missing or version already exists).
+    if: ${{ always() && needs.host.result == 'success' && (needs.publish-homebrew-formula.result == 'skipped' || needs.publish-homebrew-formula.result == 'success') && (needs.publish-mcp-registry.result == 'skipped' || needs.publish-mcp-registry.result == 'success') }}
     runs-on: "ubuntu-22.04"
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
