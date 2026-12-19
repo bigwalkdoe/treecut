@@ -7,7 +7,7 @@
 [![Crates.io](https://img.shields.io/crates/v/treecut.svg)](https://crates.io/crates/treecut)
 [![docs.rs](https://docs.rs/treecut/badge.svg)](https://docs.rs/treecut)
 [![CI](https://github.com/bigwalkdoe/treecut/actions/workflows/ci.yml/badge.svg)](https://github.com/bigwalkdoe/treecut/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![License](https://img.shields.io/badge/License-Proprietary-blue.svg)](#license)
 [![Built With Rust](https://img.shields.io/badge/built_with-Rust-CE422B.svg)](https://rust-lang.org)
 [![Tree-sitter](https://img.shields.io/badge/tree--sitter-12_languages-2ea44f.svg)](https://tree-sitter.github.io)
 [![MCP Compatible](https://img.shields.io/badge/MCP-compatible-8A2BE2.svg)](https://modelcontextprotocol.io)
@@ -375,13 +375,11 @@ cargo fmt --check
 
 ## License
 
-Dual-licensed under either of:
+Proprietary. Copyright (c) 2024-2026 treecut contributors. All rights reserved.
+No use, copy, modify, distribute, or sublicense rights are granted except
+under a commercial license agreement. Commercial licenses:
+https://arcvanti-devtools.fly.dev/catalog/
 
-* **Apache License, Version 2.0** ([LICENSE-APACHE](LICENSE-APACHE) or http://apache.org)
-* **MIT License** ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org)
+## Commercial License
 
-at your option.
-
-## License
-
-Free to use locally. For supported/licensed use, get a license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
