@@ -42,7 +42,7 @@ Reduction:           99.4%
 `--stats` reports size/token savings to `stderr`, so sliced source on `stdout` stays pipe-safe.
 
 <div align="center">
-  <img src="assets/demo.gif" alt="treecut demo — compressed repo maps, symbol slicing, transitive call graphs, and git-diff blast radius" width="960" />
+  <img src="assets/demo.gif" alt="treecut demo: compressed repo maps, symbol slicing, transitive call graphs, and git-diff blast radius" width="960" />
   <br/>
   <sub>High-resolution demo: AST slicing, call-graph traversal, and git-diff blast radius in one local binary.</sub>
 </div>
@@ -53,16 +53,16 @@ Reduction:           99.4%
 
 AI coding agents lose accuracy and burn tokens when they `grep` blindly or read whole files to trace one symbol. `treecut` is one local Rust binary with two interfaces over the same core: an MCP server for AI hosts and a CLI for terminal pipelines.
 
-- **Surgical Symbol Slicing (`slice_symbol` / `slice_symbols`)** - Extract a definition plus cross-file call sites/callers (or multiple symbols in one call) with overlapping context deduped.
-- **Git-Diff Blast Radius (`slice_changed_symbols` / `diff-slice`)** - Intersect `git diff` hunks with AST spans to return changed symbols and their impacted callers.
-- **Transitive Call Graph (`--depth`, `--direction`)** - Walk callers/callees/both up to 4 hops with hop-grouped output and safe cycle handling.
-- **Compressed Repo Maps (`repo_skeleton` / `map`)** - Generate token-budgeted skeletons with function bodies stripped out.
-- **Import Alias Resolution** - Resolves aliased imports across files (Rust, TypeScript/JS, Python, Go, C#) and annotates call sites with `(via alias <name>)`.
-- **Monorepo-Safe Scope & Filters (`--scope`, `--include`/`--exclude`)** - Narrow work to a workspace/subdir while sharing the root `.treecut/cache.db`.
-- **Incremental SQLite Cache** - Reuses unchanged parses via `.treecut/cache.db` (mtime/size + content hash/schema validation) for fast repeated slices.
-- **12 Languages, Zero Config** - Native `tree-sitter` support for Rust, Python, TypeScript/TSX, Go, Java, C/C++, JavaScript/JSX, C#, Ruby, PHP, Swift, and Bash/Shell.
-- **Token-Savings Telemetry (`--stats`)** - Reports scanned/matched files, bytes, estimated tokens saved, and reduction to `stderr`.
-- **Built to Pair with logcut** - [`logcut`](https://github.com/bigwalkdoe/logcut) explains what broke at runtime; `treecut` maps the code paths to change. Use them together via [`agentcut`](https://github.com/bigwalkdoe/agentcut).
+• **Surgical Symbol Slicing (`slice_symbol` / `slice_symbols`)**: Extract a definition plus cross-file call sites/callers (or multiple symbols in one call) with overlapping context deduped.
+• **Git-Diff Blast Radius (`slice_changed_symbols` / `diff-slice`)**: Intersect `git diff` hunks with AST spans to return changed symbols and their impacted callers.
+• **Transitive Call Graph (`--depth`, `--direction`)**: Walk callers/callees/both up to 4 hops with hop-grouped output and safe cycle handling.
+• **Compressed Repo Maps (`repo_skeleton` / `map`)**: Generate token-budgeted skeletons with function bodies stripped out.
+• **Import Alias Resolution**: Resolves aliased imports across files (Rust, TypeScript/JS, Python, Go, C#) and annotates call sites with `(via alias <name>)`.
+• **Monorepo-Safe Scope & Filters (`--scope`, `--include`/`--exclude`)**: Narrow work to a workspace/subdir while sharing the root `.treecut/cache.db`.
+• **Incremental SQLite Cache**: Reuses unchanged parses via `.treecut/cache.db` (mtime/size + content hash/schema validation) for fast repeated slices.
+• **12 Languages, Zero Config**: Native `tree-sitter` support for Rust, Python, TypeScript/TSX, Go, Java, C/C++, JavaScript/JSX, C#, Ruby, PHP, Swift, and Bash/Shell.
+• **Token-Savings Telemetry (`--stats`)**: Reports scanned/matched files, bytes, estimated tokens saved, and reduction to `stderr`.
+• **Built to Pair with logcut**: [`logcut`](https://github.com/bigwalkdoe/logcut) explains what broke at runtime; `treecut` maps the code paths to change. Use them together via [`agentcut`](https://github.com/bigwalkdoe/agentcut).
 
 ---
 
@@ -382,4 +382,4 @@ https://arcvanti-devtools.fly.dev/catalog/
 
 ## Commercial License
 
-Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
+Evaluate locally. For supported/production use, get a commercial license at [Arcvanti Devtools](https://arcvanti-devtools.fly.dev/catalog/): or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
