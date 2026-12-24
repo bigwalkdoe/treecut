@@ -1,6 +1,6 @@
 [package]
 name = "treecut"
-version = "0.4.7"
+version = "0.4.8"
 edition = "2024"
 description = "Local-first AST, SQLite-cached, and Git-diff context slicer for AI coding agents"
 license = "Proprietary"

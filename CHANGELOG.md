@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- MCP JSON-RPC server now handles core protocol semantics: malformed JSON returns a parse-error response (`-32700`), invalid envelopes return `-32600`, notifications (no `id`) produce no response, and MCP `ping` returns an empty result. (#13)
+- Multi-symbol call-graph traversal now accumulates candidates across the whole hop instead of keeping only the last starting symbol's candidates, so `slice_symbols` no longer drops branches. Deterministic ordering added for stable output. (#12)
+- MCP `read_node` now derives the trusted workspace root from the process working directory instead of trusting the caller-supplied root; caller roots are accepted only as sub-roots beneath it. Root escalation, traversal, symlink escapes, oversized files, and oversized ranges are rejected. (#6)
+
 ## [0.4.7] - 2026-12-13
 
 ### Fixed
