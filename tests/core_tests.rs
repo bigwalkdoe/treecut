@@ -5,7 +5,7 @@ use treecut::core;
 
 #[test]
 fn sqlite_mtime_cache_invalidation() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn foo() {}\n").unwrap();
     let args = core::RepoSkeletonArgs {
@@ -22,7 +22,7 @@ fn sqlite_mtime_cache_invalidation() {
 
 #[test]
 fn git2_diff_slice() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     // init git repo
     let repo = git2::Repository::init(root).unwrap();
@@ -502,7 +502,7 @@ fn slice_symbol_direction_callees_and_both() {
 
 #[test]
 fn slice_symbol_scope_and_include() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("pkg_a")).unwrap();
     std::fs::create_dir_all(root.join("pkg_b")).unwrap();
@@ -546,7 +546,7 @@ fn slice_symbol_scope_and_include() {
 
 #[test]
 fn diff_slice_stats() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     let repo = git2::Repository::init(root).unwrap();
     std::fs::write(
@@ -618,7 +618,7 @@ fn mcp_initialize_reports_package_version() {
 #[test]
 fn mcp_tools_call_returns_stats_when_requested() {
     let bin = env!("CARGO_BIN_EXE_treecut");
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     std::fs::write(dir.path().join("lib.rs"), "pub fn hello() {}\n").unwrap();
     let root = dir.path().to_str().unwrap().replace('\\', "/");
 
@@ -649,7 +649,7 @@ fn mcp_tools_call_returns_stats_when_requested() {
 
 #[test]
 fn slice_symbol_handles_cycles() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(
         root.join("lib.rs"),
@@ -670,7 +670,7 @@ fn slice_symbol_handles_cycles() {
 
 #[test]
 fn slice_symbol_depth_limit_is_capped() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(
         root.join("lib.rs"),
@@ -691,7 +691,7 @@ fn slice_symbol_depth_limit_is_capped() {
 
 #[test]
 fn slice_symbol_direction_both_includes_callers_and_callees() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(
         root.join("lib.rs"),
@@ -720,7 +720,7 @@ fn slice_symbol_direction_both_includes_callers_and_callees() {
 #[test]
 fn cli_init_writes_commands_and_mcp_configs() {
     let bin = env!("CARGO_BIN_EXE_treecut");
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
 
     let out = Command::new(bin)
@@ -778,7 +778,7 @@ fn mcp_tools_call_validates_required_args() {
 
 #[test]
 fn diff_slice_respects_include_callers_false() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     let repo = git2::Repository::init(root).unwrap();
     std::fs::write(
@@ -851,7 +851,7 @@ fn no_cache_field_is_deserializable() {
 
 #[test]
 fn slicer_populates_file_index_cache() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     let args = core::SliceSymbolArgs {
@@ -875,7 +875,7 @@ fn slicer_populates_file_index_cache() {
 fn slicer_uses_cached_symbols() {
     // Slice once to populate, then rewrite symbols_json in the DB with a
     // different start_line while leaving mtime/length untouched.
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     let args = core::SliceSymbolArgs {
@@ -911,7 +911,7 @@ fn slicer_uses_cached_symbols() {
 fn slicer_reparses_on_corrupt_cache_json() {
     // As above, but set symbols_json to invalid JSON; output must be the
     // normal uncached slice.
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     let args = core::SliceSymbolArgs {
@@ -937,7 +937,7 @@ fn slicer_reparses_on_corrupt_cache_json() {
 
 #[test]
 fn repo_skeleton_cache_warms_slicer() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     let map = core::RepoSkeletonArgs {
@@ -972,7 +972,7 @@ fn repo_skeleton_cache_warms_slicer() {
 
 #[test]
 fn slicer_invalidates_on_mtime_change() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     let args = core::SliceSymbolArgs {
@@ -989,7 +989,7 @@ fn slicer_invalidates_on_mtime_change() {
 
 #[test]
 fn slicer_falls_back_when_cache_open_fails() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     std::fs::write(root.join(".treecut"), "not a directory").unwrap();
@@ -1004,7 +1004,7 @@ fn slicer_falls_back_when_cache_open_fails() {
 
 #[test]
 fn cached_slice_honors_scope_and_include() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::create_dir(root.join("sub")).unwrap();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
@@ -1024,7 +1024,7 @@ fn cached_slice_honors_scope_and_include() {
 
 #[test]
 fn no_cache_skips_sqlite_cache() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     let args = core::SliceSymbolArgs {
@@ -1043,7 +1043,7 @@ fn no_cache_skips_sqlite_cache() {
 
 #[test]
 fn callers_output_matches_uncached_with_alias_fixtures() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("a.rs"), "pub fn alpha() {}\n").unwrap();
     std::fs::write(
@@ -1075,7 +1075,7 @@ fn callers_output_matches_uncached_with_alias_fixtures() {
 
 #[test]
 fn read_node_rejects_absolute_path_outside_workspace() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("inside.txt"), "hello\n").unwrap();
     let outside = tempdir().unwrap();
@@ -1096,7 +1096,7 @@ fn read_node_rejects_absolute_path_outside_workspace() {
 
 #[test]
 fn read_node_rejects_parent_traversal() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path().join("ws");
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("inside.txt"), "hello\n").unwrap();
@@ -1113,7 +1113,7 @@ fn read_node_rejects_parent_traversal() {
 
 #[test]
 fn read_node_allows_valid_in_workspace_read() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     std::fs::write(root.join("inside.txt"), "line1\nline2\nline3\n").unwrap();
     let args = core::ReadNodeArgs {
@@ -1130,7 +1130,7 @@ fn read_node_allows_valid_in_workspace_read() {
 
 #[test]
 fn read_node_rejects_nonexistent_path() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     let args = core::ReadNodeArgs {
         path: "nope.txt".to_string(),
@@ -1143,7 +1143,7 @@ fn read_node_rejects_nonexistent_path() {
 
 #[test]
 fn read_node_rejects_oversized_file() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     let big = "a".repeat(1_048_577);
     std::fs::write(root.join("big.txt"), big).unwrap();
@@ -1161,7 +1161,7 @@ fn read_node_rejects_oversized_file() {
 #[test]
 fn read_node_rejects_symlink_escape() {
     use std::os::unix::fs::symlink;
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path().join("ws");
     std::fs::create_dir_all(&root).unwrap();
     let outside = tempdir().unwrap();
@@ -1183,7 +1183,7 @@ fn read_node_rejects_symlink_escape() {
 
 #[test]
 fn read_node_rejects_oversized_line_range() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     let content: String = (1..=3000).map(|i| format!("line{i}\n")).collect();
     std::fs::write(root.join("many.txt"), content).unwrap();
@@ -1223,7 +1223,7 @@ fn truncate_to_char_budget_handles_cjk_and_accents() {
 
 #[test]
 fn slice_symbol_truncation_does_not_panic_on_multibyte() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     // create content with multibyte chars
     let body = "pub fn alpha() {\n    let msg = \"こんにちは世界🙂🙂🙂\";\n    println!(\"{}\", msg);\n}\n";
@@ -1240,7 +1240,7 @@ fn slice_symbol_truncation_does_not_panic_on_multibyte() {
 
 #[test]
 fn cache_invalidates_same_size_content_change() {
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let root = dir.path();
     let cache = core::cache::Cache::open(root).unwrap();
     let entry = core::cache::CacheEntry {
