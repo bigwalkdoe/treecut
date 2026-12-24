@@ -15,15 +15,31 @@ pub async fn run() {
         }
         let req: Value = match serde_json::from_str(&line) {
             Ok(v) => v,
-            Err(_) => continue,
+            Err(_) => {
+                let resp = json!({"jsonrpc":"2.0","id":Value::Null,"error":{"code":-32700,"message":"parse error"}});
+                let _ = writeln!(stdout, "{}", resp);
+                let _ = stdout.flush();
+                continue;
+            }
         };
+        // Validate basic envelope
+        let has_id = req.get("id").is_some();
         let id = req.get("id").cloned().unwrap_or(Value::Null);
         let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
-        if method == "notifications/initialized" {
+        // Notifications have no id: never respond.
+        if !has_id {
+            continue;
+        }
+        if req.get("jsonrpc").and_then(|v| v.as_str()) != Some("2.0") || method.is_empty() {
+            let resp = json!({"jsonrpc":"2.0","id":id,"error":{"code":-32600,"message":"invalid request"}});
+            let _ = writeln!(stdout, "{}", resp);
+            let _ = stdout.flush();
             continue;
         }
         let resp = if method == "initialize" {
             json!({"jsonrpc":"2.0","id":id,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"treecut","version":env!("CARGO_PKG_VERSION")}}})
+        } else if method == "ping" {
+            json!({"jsonrpc":"2.0","id":id,"result":{}})
         } else if method == "tools/list" {
             json!({"jsonrpc":"2.0","id":id,"result":{"tools":[
                 {"name":"repo_skeleton","description":"Generate a compressed repository skeleton with function bodies stripped out.","inputSchema":{"type":"object","properties":{"root":{"type":"string","description":"Repository root (defaults to cwd)"},"max_depth":{"type":"integer","description":"Max directory depth"},"max_chars":{"type":"integer","description":"Max output characters"},"no_cache":{"type":"boolean","description":"Disable SQLite mtime cache"},"stats":{"type":"boolean","description":"Include token-savings stats"},"scope":{"type":"string","description":"Sub-directory scope relative to root"},"include":{"type":"array","items":{"type":"string"},"description":"Glob patterns to exclude (alias: exclude)"},"exclude":{"type":"array","items":{"type":"string"},"description":"Alias for include (glob patterns to exclude)"}}},"annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},

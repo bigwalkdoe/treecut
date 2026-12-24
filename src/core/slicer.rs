@@ -237,10 +237,11 @@ fn slice_symbols_internal(args: &SliceSymbolsArgs) -> Result<ToolOutput> {
                     }
                 }
             }
-
-            next_hop.dedup();
-            current_hop = next_hop.clone();
         }
+
+        next_hop.sort();
+        next_hop.dedup();
+        current_hop = next_hop;
     }
 
     // Collect all symbols to include
@@ -531,9 +532,26 @@ pub fn read_node(args: &ReadNodeArgs) -> Result<ToolOutput> {
     const MAX_FILE_BYTES: u64 = 1_048_576; // 1 MiB
     const MAX_LINE_SPAN: usize = 2_000;
 
-    let root_raw = args.root.clone().unwrap_or_else(|| ".".to_string());
-    let root = std::fs::canonicalize(&root_raw)
-        .map_err(|e| anyhow::anyhow!("failed to resolve workspace root '{}': {}", root_raw, e))?;
+    // Trusted workspace root is derived from the process working directory, never
+    // from caller input. Caller-supplied roots are only allowed as sub-roots of
+    // the trusted root.
+    let trusted_root = std::fs::canonicalize(".")
+        .map_err(|e| anyhow::anyhow!("failed to resolve trusted workspace root: {}", e))?;
+
+    let root = match &args.root {
+        Some(r) if !r.trim().is_empty() => {
+            let candidate = std::fs::canonicalize(r)
+                .map_err(|e| anyhow::anyhow!("failed to resolve workspace root '{}': {}", r, e))?;
+            if !candidate.starts_with(&trusted_root) {
+                anyhow::bail!(
+                    "workspace root '{}' is outside the authorized workspace",
+                    r
+                );
+            }
+            candidate
+        }
+        _ => trusted_root.clone(),
+    };
 
     let requested = Path::new(&args.path);
     let joined = if requested.is_absolute() {
