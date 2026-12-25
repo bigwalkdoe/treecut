@@ -1267,3 +1267,166 @@ fn normalize_rel_path_uses_forward_slashes() {
     let p = std::path::Path::new("sub\\nested\\file.rs");
     assert_eq!(core::walker::normalize_rel_path(p), "sub/nested/file.rs");
 }
+
+// Issue #12: multi-symbol call-graph traversal must preserve all branches.
+
+#[test]
+fn slice_symbols_callees_preserves_all_initial_branches() {
+    let dir = fixture_dir("multi_hop_graph");
+    let args = core::SliceSymbolsArgs {
+        root: Some(dir.to_str().unwrap().to_string()),
+        symbols: vec!["start_a".to_string(), "start_b".to_string()],
+        depth: Some(2),
+        direction: Some(core::TraversalDirection::Callees),
+        ..Default::default()
+    };
+    let result = core::slicer::slice_symbols(&args).unwrap();
+    assert!(
+        result.text.contains("fn mid_a1"),
+        "missing callee branch for start_a:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn mid_b1"),
+        "missing callee branch for start_b:\n{}",
+        result.text
+    );
+}
+
+#[test]
+fn slice_symbols_callers_preserves_all_initial_branches() {
+    let dir = fixture_dir("multi_hop_graph");
+    let args = core::SliceSymbolsArgs {
+        root: Some(dir.to_str().unwrap().to_string()),
+        symbols: vec!["mid_a1".to_string(), "mid_b1".to_string()],
+        depth: Some(2),
+        direction: Some(core::TraversalDirection::Callers),
+        ..Default::default()
+    };
+    let result = core::slicer::slice_symbols(&args).unwrap();
+    assert!(
+        result.text.contains("fn start_a"),
+        "missing caller branch for mid_a1:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn caller_of_mid_a1"),
+        "missing caller branch for mid_a1:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn start_b"),
+        "missing caller branch for mid_b1:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn caller_of_mid_b1"),
+        "missing caller branch for mid_b1:\n{}",
+        result.text
+    );
+}
+
+#[test]
+fn slice_symbols_depth2_traverses_union_of_hop1_nodes() {
+    let dir = fixture_dir("multi_hop_graph");
+    let args = core::SliceSymbolsArgs {
+        root: Some(dir.to_str().unwrap().to_string()),
+        symbols: vec!["start_a".to_string(), "start_b".to_string()],
+        depth: Some(3),
+        direction: Some(core::TraversalDirection::Callees),
+        ..Default::default()
+    };
+    let result = core::slicer::slice_symbols(&args).unwrap();
+    assert!(
+        result.text.contains("fn mid_a1"),
+        "missing hop1 a:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn mid_b1"),
+        "missing hop1 b:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn leaf_a2"),
+        "missing hop2 from a branch:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn leaf_b2"),
+        "missing hop2 from b branch:\n{}",
+        result.text
+    );
+}
+
+#[test]
+fn slice_symbols_both_direction_preserves_all_initial_branches() {
+    let dir = fixture_dir("multi_hop_graph");
+    let args = core::SliceSymbolsArgs {
+        root: Some(dir.to_str().unwrap().to_string()),
+        symbols: vec!["mid_a1".to_string(), "mid_b1".to_string()],
+        depth: Some(2),
+        direction: Some(core::TraversalDirection::Both),
+        ..Default::default()
+    };
+    let result = core::slicer::slice_symbols(&args).unwrap();
+    // callers
+    assert!(
+        result.text.contains("fn start_a"),
+        "missing caller for mid_a1:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn start_b"),
+        "missing caller for mid_b1:\n{}",
+        result.text
+    );
+    // callees
+    assert!(
+        result.text.contains("fn leaf_a2"),
+        "missing callee for mid_a1:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn leaf_b2"),
+        "missing callee for mid_b1:\n{}",
+        result.text
+    );
+}
+
+#[test]
+fn slice_symbols_dedupes_duplicate_input_symbols() {
+    let dir = fixture_dir("multi_hop_graph");
+    let args = core::SliceSymbolsArgs {
+        root: Some(dir.to_str().unwrap().to_string()),
+        symbols: vec![
+            "start_a".to_string(),
+            "start_a".to_string(),
+            "start_b".to_string(),
+        ],
+        depth: Some(2),
+        direction: Some(core::TraversalDirection::Callees),
+        ..Default::default()
+    };
+    let result = core::slicer::slice_symbols(&args).unwrap();
+    assert!(
+        result.text.contains("fn mid_a1"),
+        "missing a branch:\n{}",
+        result.text
+    );
+    assert!(
+        result.text.contains("fn mid_b1"),
+        "missing b branch:\n{}",
+        result.text
+    );
+    // start_a definition slice should not be duplicated (may appear once as trailing context)
+    assert!(
+        result
+            .text
+            .matches("--- graph.rs:17-19 (hop 0) ---")
+            .count()
+            <= 1,
+        "duplicate start_a hop-0 slice:\n{}",
+        result.text
+    );
+}
