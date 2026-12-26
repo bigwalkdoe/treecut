@@ -42,7 +42,7 @@ pub async fn check() -> Result<()> {
     let key = std::env::var("DEVTOOLS_LICENSE_KEY")
         .context("DEVTOOLS_ENFORCE=1 but DEVTOOLS_LICENSE_KEY is not set")?;
     let server = std::env::var("LICENSE_SERVER")
-        .unwrap_or_else(|_| "https://licenses.example.com".to_string());
+        .unwrap_or_else(|_| "https://arcvanti-devtools.fly.dev".to_string());
     let base = validate_server(server.trim_end_matches('/'))?;
     let url = base
         .join("license/validate")
