@@ -78,6 +78,7 @@ dependencies = [
  "serde",
  "serde_json",
  "signature",
+ "tempfile",
  "thiserror 1.0.69",
  "tokio",
 ]
@@ -2326,7 +2327,10 @@ version = "0.4.8"
 dependencies = [
  "anyhow",
  "arcvanti-license-sdk",
+ "base64 0.22.1",
  "clap",
+ "ed25519",
+ "ed25519-dalek",
  "git2",
  "globset",
  "ignore",
@@ -2335,7 +2339,9 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "signature",
  "tempfile",
+ "thiserror 1.0.69",
  "tokio",
  "tracing",
  "tracing-subscriber",
