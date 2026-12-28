@@ -28,7 +28,7 @@ pub struct OfflineCache {
 impl OfflineCache {
     /// Open (creating if necessary) a cache directory.
     pub fn open(dir: &Path) -> LicenseResult<Self> {
-        fs::create_dir_all(dir).map_err(|e| LicenseError::CacheIo(e))?;
+        fs::create_dir_all(dir).map_err(LicenseError::CacheIo)?;
         Ok(Self { dir: dir.to_path_buf() })
     }
 
@@ -44,7 +44,7 @@ impl OfflineCache {
         if !path.exists() {
             return Ok(None);
         }
-        let data = fs::read_to_string(&path).map_err(|e| LicenseError::CacheIo(e))?;
+        let data = fs::read_to_string(&path).map_err(LicenseError::CacheIo)?;
         let entry: CacheEntry = match serde_json::from_str(&data) {
             Ok(e) => e,
             // Corrupt cache entry: treat as a cache miss so the caller
@@ -77,9 +77,9 @@ impl OfflineCache {
             verified_at,
         };
         let data = serde_json::to_string_pretty(&entry)
-            .map_err(|e| LicenseError::Serialization(e))?;
+            .map_err(LicenseError::Serialization)?;
         let path = self.path_for(product);
-        fs::write(&path, data).map_err(|e| LicenseError::CacheIo(e))?;
+        fs::write(&path, data).map_err(LicenseError::CacheIo)?;
         Ok(())
     }
 
@@ -89,7 +89,7 @@ impl OfflineCache {
     pub fn remove(&self, product: &str) -> LicenseResult<()> {
         let path = self.path_for(product);
         if path.exists() {
-            fs::remove_file(&path).map_err(|e| LicenseError::CacheIo(e))?;
+            fs::remove_file(&path).map_err(LicenseError::CacheIo)?;
         }
         Ok(())
     }

@@ -124,13 +124,13 @@ impl LicenseClient {
     pub fn new(config: LicenseClientConfig) -> LicenseResult<Self> {
         let public_key = match &config.public_key_pem {
             Some(pem) => load_public_key_from_pem(pem)
-                .map_err(|e| LicenseError::MalformedToken(e))?,
+                .map_err(LicenseError::MalformedToken)?,
             None => {
                 let pem = std::fs::read_to_string(&config.public_key_path).map_err(|e| {
                     LicenseError::MalformedToken(format!("cannot read public key: {e}"))
                 })?;
                 load_public_key_from_pem(&pem)
-                    .map_err(|e| LicenseError::MalformedToken(e))?
+                    .map_err(LicenseError::MalformedToken)?
             }
         };
         let cache = OfflineCache::open(Path::new(&config.cache_dir))?;
