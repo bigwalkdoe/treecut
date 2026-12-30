@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.bigwalkdoe/treecut",
   "title": "treecut",
-  "description": "AST and call-graph context slicer for AI coding agents via MCP stdio.",
+  "description": "AST and call-graph context slicer for AI coding agents via MCP stdio; pairs with logcut for runtime diagnostics.",
   "repository": {
     "url": "https://github.com/bigwalkdoe/treecut",
     "source": "github"
   },
-  "version": "0.4.6",
+  "version": "0.4.8",
   "packages": [
     {
       "registryType": "cargo",
       "identifier": "treecut",
-      "version": "0.4.6",
+      "version": "0.4.8",
       "packageArguments": [
         {
           "type": "positional",

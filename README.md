@@ -7,7 +7,7 @@
 [![Crates.io](https://img.shields.io/crates/v/treecut.svg)](https://crates.io/crates/treecut)
 [![docs.rs](https://docs.rs/treecut/badge.svg)](https://docs.rs/treecut)
 [![CI](https://github.com/bigwalkdoe/treecut/actions/workflows/ci.yml/badge.svg)](https://github.com/bigwalkdoe/treecut/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/License-Proprietary-blue.svg)](#license)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 [![Built With Rust](https://img.shields.io/badge/built_with-Rust-CE422B.svg)](https://rust-lang.org)
 [![Tree-sitter](https://img.shields.io/badge/tree--sitter-12_languages-2ea44f.svg)](https://tree-sitter.github.io)
 [![MCP Compatible](https://img.shields.io/badge/MCP-compatible-8A2BE2.svg)](https://modelcontextprotocol.io)
@@ -375,12 +375,13 @@ cargo fmt --check
 
 ## License
 
-Proprietary. Copyright (c) 2024-2026 treecut contributors. All rights reserved.
-No use, copy, modify, distribute, or sublicense rights are granted except
-under a commercial license agreement. Commercial licenses:
-https://arcvanti-devtools.fly.dev/catalog/
+Community edition: MIT License. Copyright (c) 2026 Arcvanti. See [LICENSE](LICENSE).
+
+The bundled `arcvanti-license-sdk` is proprietary and licensed under its own terms; see [NOTICE](NOTICE).
 
 ## Commercial License
+
+Evaluate locally under the MIT license. For supported/production use with license enforcement, get a [Treecut license](https://arcvanti-devtools.fly.dev/catalog/treecut.html) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
 
 Evaluate locally. For supported/production use, get a [Treecut license](https://arcvanti-devtools.fly.dev/catalog/treecut.html) — or get the [Bundle](https://arcvanti-devtools.fly.dev/catalog/) for all tools.
 
